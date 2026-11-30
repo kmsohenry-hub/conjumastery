@@ -30,9 +30,9 @@
   "author": "Kouakam Henry",
   "license": "MIT",
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.1",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "@vitest/ui": "^5.1.1",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
@@ -40,7 +40,7 @@
     "jsdom": "^31.0.1",
     "prettier": "^3.10.1",
     "terser": "^5.51.4",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vitest": "^5.1.1"
   }
 }
