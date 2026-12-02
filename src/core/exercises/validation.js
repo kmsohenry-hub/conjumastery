@@ -42,7 +42,9 @@ const SPELLING_EQUIVALENTS = [
   [/\bbehavior\b/g, 'behaviour'],
   [/\bhonor(s|ed)?\b/g, 'honour$1'],
   [/\bhumor\b/g, 'humour'],
-  [/\bcenter(s|ed)?\b/g, 'centre$1'],
+  [/\bcentered\b/g, 'centred'],
+  [/\bcentering\b/g, 'centring'],
+  [/\bcenter(s)?\b/g, 'centre$1'],
   [/\btheater(s)?\b/g, 'theatre$1'],
   [/\bmeter(s)?\b/g, 'metre$1'],
   [/\bliter(s)?\b/g, 'litre$1'],
@@ -88,7 +90,7 @@ const UNAMBIGUOUS_S_SUBJECTS = /\b(he|she|it|that|there|here|what|who|where|when
 const GENERAL_S_CONTRACTION_PATTERN = new RegExp(
   "\\b([a-z]+)'s(?=\\s+(?:" +
     '[a-z]+(?:ing|ed|en)\\b|' +
-    '(?:been|got|gone|done|made|had|said|told|sold|held|built|sent|spent|lent|bent|meant|learnt|burnt|dealt|felt|kept|left|lost|met|paid|put|read|run|sat|set|shut|slept|stood|struck|stuck|sung|sunk|swum|taught|thought|caught|bought|brought|fought|sought|found|bound|wound|heard|hurt|cut|hit|let|cost|quit|split|spread|won|begun|drunk|rung|shrunk|sprung|stunk|come|become|overcome|fed|fled|led|bred|bled|sped|wed|dug|hung|clung|flung|slung|spun|stung|strung|swung|wrung|lit|shone|shot|spat|understood|withstood|laid)\\b|' +
+    '(?:been|got|gone|done|made|had|said|told|sold|held|built|sent|spent|lent|bent|meant|learnt|burnt|dreamt|spelt|smelt|spoilt|spilt|leapt|leant|knelt|crept|swept|wept|dwelt|dealt|felt|kept|left|lost|met|paid|put|read|run|sat|set|shut|slept|stood|struck|stuck|sung|sunk|swum|taught|thought|caught|bought|brought|fought|sought|found|bound|wound|heard|hurt|cut|hit|let|cost|quit|split|spread|won|begun|drunk|rung|shrunk|sprung|stunk|come|become|overcome|fed|fled|led|bred|bled|sped|wed|dug|hung|clung|flung|slung|spun|stung|strung|swung|wrung|lit|shone|shot|spat|understood|withstood|laid|known|shown|flown|grown|blown|drawn|thrown|sewn|withdrawn|worn|torn|sworn|born|borne|lain|slid|burst|upset)\\b|' +
     '(?:not|never|always|already|just|still|ever|almost|nearly|really|very|so|too|quite|rather|pretty|fairly|a|an|the|no|all|both|only|also|even|more|most|less|such|much|many|enough|my|your|his|her|its|our|their|this|that|these|those|some|any|every|each|in|on|at|from|to|for|with|without|by|of|under|near|beside|behind|between|into|onto|off|through|across|around|before|after|since|until|against|during|here|there|up|out|over|back|away|home|ready|late|early|fine|good|great|happy|sad|angry|tired|busy|sick|ill|cold|hot|warm|true|false|wrong|right|sure|dead|alive|open|closed|full|empty|tall|short|big|small|old|new|young|fast|slow|rich|poor|free|safe|clean|dirty|hard|easy|heavy|light|dark|loud|quiet|nice|kind|smart|clever|brave|shy|calm|proud|sorry|afraid|scared|hungry|thirsty|sleepy|bored|british|french|english|american|going|about|able|likely|unlikely|possible|impossible|important|necessary|different|similar|available|better|worse|best|worst|bigger|smaller|older|younger|taller|shorter|faster|slower|easier|harder|cheaper|higher|lower|closer|further|farther|longer|stronger|weaker|richer|poorer|happier|busier|earlier|later|hotter|colder|warmer|nicer|safer)\\b))',
   'g',
 );
@@ -180,7 +182,7 @@ export function normalizeAnswer(str) {
     .toLowerCase()
     .replace(/[’'‘`]/g, "'")
     .replace(/\([^)]*\)/g, ' ')
-    .replace(/[«»""]/g, '')
+    .replace(/[«»"\u201c\u201d\u201e]/g, '')
     .replace(/\.{2,}/g, ' ')
     .replace(/[.,!?;:]+/g, ' ')
     .replace(/\s+-\s+/g, ' ')
@@ -202,15 +204,17 @@ export function canonicalizeGrammar(str) {
 
 function expandSingleContractionPattern(set, singleRegex, replacements) {
   let changed = true;
-  while (changed) {
+  while (changed && set.size < MAX_SLASH_VARIANTS) {
     changed = false;
     for (const current of Array.from(set)) {
+      if (set.size >= MAX_SLASH_VARIANTS) break;
       if (singleRegex.test(current)) {
         for (const rep of replacements) {
           const next = current.replace(singleRegex, `$1 ${rep}`);
           if (!set.has(next)) {
             set.add(next);
             changed = true;
+            if (set.size >= MAX_SLASH_VARIANTS) break;
           }
         }
       }
@@ -257,6 +261,7 @@ function expandAmbiguousContractions(str) {
   const rawNormalized = String(str)
     .toLowerCase()
     .replace(/[’'‘`]/g, "'")
+    .replace(/[«»"\u201c\u201d\u201e]/g, '')
     .trim();
   const commaMatch = rawNormalized.match(/^if\s+([^,]+),\s*(.+)$/);
   if (commaMatch) {

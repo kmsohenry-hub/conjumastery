@@ -290,5 +290,63 @@ describe('Storage and State Robustness (Issues #103, #108, #112)', () => {
       store.recordAnswer('present_simple', false);
       expect(store.getState().spacedRepetition.present_simple.ease).toBe(2.1);
     });
+
+    it('rejects non-finite numeric strings (1e500/Infinity), floors fractional counters, reconciles tenseStats, and drops forbidden errorLog keys', async () => {
+      const { mergeStates } = await import('../../../../src/core/state/store.js');
+
+      const sanitized = sanitizeState({
+        xp: '1e500',
+        level: '1e500',
+        daysStreak: '1e500',
+        currentStreak: 3.9,
+        bestStreak: '1e500',
+        totalExercises: 0,
+        correctAnswers: 0,
+        incorrectAnswers: 0,
+        tenseStats: {
+          present_simple: { correct: '1e500', total: '1e500' },
+          past_simple: { correct: 2.8, total: 5.9 },
+        },
+        spacedRepetition: {
+          present_simple: { interval: 5, ease: 2.5, nextReview: 1000, errors: '1e500' },
+        },
+        errorLog: [
+          { tenseId: '__proto__', date: '2026-11-22T00:00:00.000Z' },
+          { tenseId: 'constructor', date: '2026-11-22T00:00:00.000Z' },
+          { tenseId: 'present_simple', date: '2026-11-22T00:00:00.000Z' },
+        ],
+      });
+
+      expect(sanitized.xp).toBe(0);
+      expect(sanitized.level).toBe(1);
+      expect(sanitized.daysStreak).toBe(0);
+      expect(sanitized.currentStreak).toBe(3);
+      expect(sanitized.bestStreak).toBe(3);
+      expect(sanitized.tenseStats.present_simple).toEqual({ correct: 0, total: 0 });
+      expect(sanitized.tenseStats.past_simple).toEqual({ correct: 2, total: 5 });
+      expect(sanitized.correctAnswers).toBe(2);
+      expect(sanitized.incorrectAnswers).toBe(3);
+      expect(sanitized.totalExercises).toBe(5);
+      expect(sanitized.spacedRepetition.present_simple.errors).toBe(0);
+      expect(sanitized.errorLog.map((e) => e.tenseId)).toEqual(['present_simple']);
+
+      const merged = mergeStates(defaultState, {
+        ...defaultState,
+        xp: '1e500',
+        level: '1e500',
+        daysStreak: '1e500',
+        correctAnswers: '1e500',
+        incorrectAnswers: '1e500',
+        totalExercises: '1e500',
+        tenseStats: {
+          present_simple: { correct: '1e500', total: '1e500' },
+        },
+      });
+      expect(Number.isFinite(merged.xp)).toBe(true);
+      expect(Number.isFinite(merged.level)).toBe(true);
+      expect(Number.isFinite(merged.daysStreak)).toBe(true);
+      expect(Number.isFinite(merged.totalExercises)).toBe(true);
+      expect(merged.tenseStats.present_simple).toEqual({ correct: 0, total: 0 });
+    });
   });
 });

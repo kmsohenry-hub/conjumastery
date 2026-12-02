@@ -1,6 +1,8 @@
 import { describe, expect, test, vi } from 'vitest';
 import { APP_DATA } from '../../../../src/data/index.js';
 import {
+  buildFillAcceptedAnswers,
+  generateCorrection,
   generateQuestions,
   generateQCM,
   generateTransform,
@@ -8,6 +10,7 @@ import {
   generatePassiveQuestion,
   generateReportedQuestion,
 } from '../../../../src/core/exercises/generator.js';
+import { answerMatches } from '../../../../src/core/exercises/validation.js';
 
 describe('generator core distribution', () => {
   test('revision mode cycles deterministically across the requested review queue (Issue #107)', () => {
@@ -161,5 +164,116 @@ describe('generator core distribution', () => {
     expect(knowCorrection).toBeDefined();
     expect(knowCorrection.answer).toBe('She has known him for years.');
     expect(knowCorrection.acceptedAnswers).not.toContain('has been knowing');
+  });
+
+  test('generateQCM never emits valid BrE/AmE or dual irregular verb variants as wrong distractors', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    try {
+      const checks = [
+        ['past_simple', 'learn', 'learnt', 'learned'],
+        ['past_simple', 'burn', 'burnt', 'burned'],
+        ['past_simple', 'dream', 'dreamt', 'dreamed'],
+        ['past_simple', 'kneel', 'knelt', 'kneeled'],
+        ['conditional_2', 'spell', 'spelt', 'spelled'],
+        ['conditional_3', 'get', 'got', 'gotten'],
+        ['conditional_3', 'sew', 'sewn', 'sewed'],
+        ['conditional_3', 'bear', 'borne', 'born'],
+        ['mixed_conditional', 'learn', 'learnt', 'learned'],
+      ];
+      for (const [tenseId, verb, expectedCorrect, forbiddenDistractor] of checks) {
+        const q = generateQCM(APP_DATA.tensesById[tenseId], 'She', verb, true, 'intermediate');
+        expect(q.options).toHaveLength(4);
+        expect(new Set(q.options).size).toBe(4);
+        expect(q.options[q.correct]).toBe(expectedCorrect);
+        expect(
+          q.options,
+          `${tenseId}/${verb} emitted valid variant "${forbiddenDistractor}" as distractor`,
+        ).not.toContain(forbiddenDistractor);
+      }
+    } finally {
+      Math.random.mockRestore();
+    }
+  });
+
+  test('generateFill accepts secondary valid irregular participles (sew/bear) and hints the verb in dynamic conditionals', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    try {
+      const sewPerf = generateFill(APP_DATA.tensesById.present_perfect, 'She', 'sew', true);
+      expect(
+        [sewPerf.answer, ...sewPerf.acceptedAnswers].some((a) => answerMatches('has sewed', a)),
+      ).toBe(true);
+
+      const bearCond3 = generateFill(APP_DATA.tensesById.conditional_3, 'She', 'bear', true);
+      expect(
+        [bearCond3.answer, ...bearCond3.acceptedAnswers].some((a) => answerMatches('born', a)),
+      ).toBe(true);
+
+      for (const condId of [
+        'conditional_0',
+        'conditional_1',
+        'conditional_2',
+        'conditional_3',
+        'mixed_conditional',
+      ]) {
+        const q = generateFill(APP_DATA.tensesById[condId], 'John', 'work', true);
+        expect(q.sentence).toContain('(work)');
+      }
+    } finally {
+      Math.random.mockRestore();
+    }
+  });
+
+  test('buildFillAcceptedAnswers handles slash-separated multi-blank answers without leaking partial matches', () => {
+    const accepted = buildFillAcceptedAnswers('___ you ___ (see) this film?', 'Have / seen');
+    expect(accepted).toContain('Have you seen this film?');
+    expect(accepted.some((a) => a.includes('/'))).toBe(false);
+    expect(accepted.some((a) => answerMatches('Have you', a))).toBe(false);
+  });
+
+  test('correction and translation deduplication tracks wrapped prompts and falls back cleanly after templates are exhausted', () => {
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0.1);
+    try {
+      const corrQuestions = generateQuestions('correction', ['present_simple'], 'intermediate', 6);
+      expect(new Set(corrQuestions.map((q) => q.sentence)).size).toBe(6);
+
+      const trQuestions = generateQuestions('translation', ['conditional_0'], 'intermediate', 4);
+      // Only 1 curated template exists for conditional_0 translation; it must not repeat across all 4 slots
+      const curatedCount = trQuestions.filter((q) => q.sentence.includes('glace')).length;
+      expect(curatedCount).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('dynamic correction generates unmistakably ungrammatical prompts for future_perfect with invariant participles and future_will', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    try {
+      const fpCome = generateCorrection(APP_DATA.tensesById.future_perfect, 'She', 'come', true);
+      expect(fpCome.sentence).not.toContain('"She will come by tomorrow."');
+
+      const fwWork = generateCorrection(APP_DATA.tensesById.future_will, 'They', 'work', false);
+      expect(fwWork.sentence).not.toContain('"They work tomorrow."');
+    } finally {
+      Math.random.mockRestore();
+    }
+  });
+
+  test('transform, correction, and translation accept secondary irregular participles (sew/bear)', () => {
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    try {
+      const trSewQ = generateTransform(APP_DATA.tensesById.present_perfect, 'She', 'sew', true);
+      expect(
+        [trSewQ.answer, ...trSewQ.acceptedAnswers].some((a) => answerMatches('Has she sewed?', a)),
+      ).toBe(true);
+
+      const corrBear = generateCorrection(APP_DATA.tensesById.conditional_3, 'She', 'bear', true);
+      expect(
+        [corrBear.answer, ...corrBear.acceptedAnswers].some((a) =>
+          answerMatches('If She had born, She would have born.', a),
+        ),
+      ).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

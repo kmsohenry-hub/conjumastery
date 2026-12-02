@@ -55,6 +55,12 @@ export function migrateState(raw) {
  */
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
+function toSafeNonNegInt(value, fallback = 0, min = 0) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < min) return fallback;
+  return Math.floor(num);
+}
+
 function sanitizePlainObject(defaultVal, candidateVal) {
   const clean = { ...defaultVal };
   for (const [k, v] of Object.entries(candidateVal)) {
@@ -69,8 +75,8 @@ function sanitizeTenseStatsMap(rawMap) {
   const clean = {};
   for (const [k, v] of Object.entries(rawMap)) {
     if (FORBIDDEN_KEYS.has(k) || !v || typeof v !== 'object' || Array.isArray(v)) continue;
-    const correct = Math.max(0, Math.floor(Number(v.correct) || 0));
-    const total = Math.max(correct, Math.floor(Number(v.total) || 0));
+    const correct = toSafeNonNegInt(v.correct, 0, 0);
+    const total = Math.max(correct, toSafeNonNegInt(v.total, 0, 0));
     clean[k] = { correct, total };
   }
   return clean;
@@ -90,7 +96,7 @@ function sanitizeSpacedRepetitionMap(rawMap) {
       : 2.5;
     const rawNextReview = Number(v.nextReview);
     const nextReview = Number.isFinite(rawNextReview) && rawNextReview >= 0 ? rawNextReview : 0;
-    const errors = Math.max(0, Math.floor(Number(v.errors) || 0));
+    const errors = toSafeNonNegInt(v.errors, 0, 0);
     clean[k] = { interval, nextReview, ease, errors };
   }
   return clean;
@@ -121,15 +127,34 @@ export function sanitizeState(candidate) {
   }
 
   // Invariants mathématiques et d'intégrité
-  sanitized.xp = Math.max(0, Number(sanitized.xp) || 0);
-  sanitized.level = Math.max(1, Number(sanitized.level) || 1);
-  sanitized.daysStreak = Math.max(0, Number(sanitized.daysStreak) || 0);
-  sanitized.currentStreak = Math.max(0, Number(sanitized.currentStreak) || 0);
-  sanitized.bestStreak = Math.max(Number(sanitized.bestStreak) || 0, sanitized.currentStreak);
-  sanitized.correctAnswers = Math.max(0, Number(sanitized.correctAnswers) || 0);
-  sanitized.incorrectAnswers = Math.max(0, Number(sanitized.incorrectAnswers) || 0);
+  sanitized.xp = toSafeNonNegInt(sanitized.xp, 0, 0);
+  sanitized.level = toSafeNonNegInt(sanitized.level, 1, 1);
+  sanitized.daysStreak = toSafeNonNegInt(sanitized.daysStreak, 0, 0);
+  sanitized.currentStreak = toSafeNonNegInt(sanitized.currentStreak, 0, 0);
+  sanitized.bestStreak = Math.max(
+    toSafeNonNegInt(sanitized.bestStreak, 0, 0),
+    sanitized.currentStreak,
+  );
+  sanitized.tenseStats = sanitizeTenseStatsMap(sanitized.tenseStats);
+
+  let sumTenseCorrect = 0;
+  let sumTenseTotal = 0;
+  for (const stats of Object.values(sanitized.tenseStats)) {
+    sumTenseCorrect += stats.correct;
+    sumTenseTotal += stats.total;
+  }
+
+  sanitized.correctAnswers = Math.max(
+    toSafeNonNegInt(sanitized.correctAnswers, 0, 0),
+    sumTenseCorrect,
+  );
+  sanitized.incorrectAnswers = Math.max(
+    toSafeNonNegInt(sanitized.incorrectAnswers, 0, 0),
+    Math.max(0, sumTenseTotal - sumTenseCorrect),
+  );
   sanitized.totalExercises = Math.max(
-    Number(sanitized.totalExercises) || 0,
+    toSafeNonNegInt(sanitized.totalExercises, 0, 0),
+    sumTenseTotal,
     sanitized.correctAnswers + sanitized.incorrectAnswers,
   );
   if (
@@ -145,7 +170,6 @@ export function sanitizeState(candidate) {
   sanitized.favorites = Array.from(
     new Set(sanitized.favorites.filter((item) => typeof item === 'string')),
   );
-  sanitized.tenseStats = sanitizeTenseStatsMap(sanitized.tenseStats);
   sanitized.spacedRepetition = sanitizeSpacedRepetitionMap(sanitized.spacedRepetition);
   sanitized.errorLog = sanitized.errorLog
     .filter(
@@ -153,7 +177,9 @@ export function sanitizeState(candidate) {
         Boolean(entry) &&
         typeof entry === 'object' &&
         !Array.isArray(entry) &&
-        typeof entry.tenseId === 'string',
+        typeof entry.tenseId === 'string' &&
+        entry.tenseId.length > 0 &&
+        !FORBIDDEN_KEYS.has(entry.tenseId),
     )
     .map((entry) => ({
       tenseId: entry.tenseId,
@@ -170,7 +196,7 @@ export function sanitizeState(candidate) {
     )
     .map((entry) => ({
       date: typeof entry.date === 'string' ? entry.date : new Date().toISOString(),
-      xp: Math.max(0, Number(entry.xp)),
+      xp: toSafeNonNegInt(entry.xp, 0, 0),
     }))
     .slice(-MAX_ACTIVITY_LOG_ENTRIES);
   sanitized.settings.theme = sanitized.settings.theme === 'dark' ? 'dark' : 'light';

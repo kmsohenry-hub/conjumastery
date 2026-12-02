@@ -450,4 +450,71 @@ describe('server githubService', () => {
     });
     expect(fetchMock.mock.calls[0][1].signal).toBeDefined();
   });
+
+  test('preserves slash separators in Git Refs API paths for nested branch names and truncates fractional perPage', async () => {
+    const fetchMock = vi
+      .fn()
+      // createBranch from nested source branch
+      .mockResolvedValueOnce(jsonResponse({ object: { sha: 'src-sha' } }))
+      .mockResolvedValueOnce(
+        jsonResponse({ ref: 'refs/heads/feat/child', object: { sha: 'src-sha' } }),
+      )
+      // createCommit on nested branch
+      .mockResolvedValueOnce(jsonResponse({ object: { sha: 'parent-sha' } }))
+      .mockResolvedValueOnce(jsonResponse({ tree: { sha: 'tree-base' } }))
+      .mockResolvedValueOnce(jsonResponse({ sha: 'blob-sha' }))
+      .mockResolvedValueOnce(jsonResponse({ sha: 'tree-new' }))
+      .mockResolvedValueOnce(jsonResponse({ sha: 'commit-new', html_url: 'https://github.com/c' }))
+      .mockResolvedValueOnce(jsonResponse({ ref: 'refs/heads/feat/child' }))
+      // listActionRuns with fractional perPage
+      .mockResolvedValueOnce(jsonResponse({ workflow_runs: [] }));
+
+    const service = createGitHubService({ getToken: () => 'tok', fetchImpl: fetchMock });
+
+    await expect(service.createBranch({ branch: 'feat//double' })).rejects.toThrow(
+      'Invalid branch',
+    );
+    await expect(service.createBranch({ branch: 'feat.dot.' })).rejects.toThrow('Invalid branch');
+
+    await service.createBranch({ branch: 'feat/child', fromBranch: 'release/v2' });
+    expect(fetchMock.mock.calls[0][0]).toContain('/git/ref/heads/release/v2');
+    expect(fetchMock.mock.calls[0][0]).not.toContain('release%2Fv2');
+
+    await service.createCommit({
+      branch: 'feat/child',
+      message: 'nested branch commit',
+      files: [{ path: 'README.md', content: 'hi' }],
+    });
+    expect(fetchMock.mock.calls[2][0]).toContain('/git/ref/heads/feat/child');
+    expect(fetchMock.mock.calls[7][0]).toContain('/git/refs/heads/feat/child');
+    expect(fetchMock.mock.calls[7][0]).not.toContain('feat%2Fchild');
+
+    await service.listActionRuns({ perPage: 10.7 });
+    expect(fetchMock.mock.calls[8][0]).toContain('per_page=10');
+    expect(fetchMock.mock.calls[8][0]).not.toContain('10.7');
+  });
+
+  test('redacts token in JSON allowStatus error bodies from getStatus and rejects unsafe integer IDs', async () => {
+    const secret = 'ghp_json_leak_secret_12345';
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ message: `Bad credentials for ${secret}` }, 401))
+      .mockResolvedValueOnce(jsonResponse({ message: `Repo blocked for ${secret}` }, 403));
+
+    const service = createGitHubService({ getToken: () => secret, fetchImpl: fetchMock });
+    const status = await service.getStatus();
+
+    expect(status.authenticated).toBe(false);
+    expect(status.userError).toContain('[REDACTED]');
+    expect(status.repoError).toContain('[REDACTED]');
+    expect(JSON.stringify(status)).not.toContain(secret);
+
+    await expect(service.updatePullRequest({ pullNumber: 1e25, title: 'x' })).rejects.toThrow(
+      'Invalid pull request number',
+    );
+    await expect(service.mergePullRequest({ pullNumber: 1e25 })).rejects.toThrow(
+      'Invalid pull request number',
+    );
+    await expect(service.listRunJobs({ runId: 1e25 })).rejects.toThrow('Invalid workflow run id');
+  });
 });

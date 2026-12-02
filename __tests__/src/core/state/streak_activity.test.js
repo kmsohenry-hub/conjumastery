@@ -128,4 +128,24 @@ describe('Streak Activity Decoupling & UI Synchronization (Issues #106, #102)', 
     expect(State.data.daysStreak).toBe(1);
     expect(State.data.lastActiveDate).toBe(new Date('2026-09-15T12:00:00').toDateString());
   });
+
+  it('normalizes non-midnight ISO lastActiveDate and recovers daysStreak=0 on active day', () => {
+    vi.setSystemTime(new Date('2026-09-11T08:00:00'));
+    // Yesterday evening stored as an ISO string (non-midnight timestamp)
+    const yesterdayLate = new Date('2026-09-10T23:30:00').toISOString();
+    State.data = { ...defaultState, daysStreak: 2, lastActiveDate: yesterdayLate };
+
+    State.checkStreak();
+    expect(State.data.daysStreak).toBe(3);
+    expect(State.data.lastActiveDate).toBe(new Date('2026-09-11T08:00:00').toDateString());
+
+    // Active today but imported with daysStreak: 0 -> practicing today restores streak to 1
+    State.data = {
+      ...defaultState,
+      daysStreak: 0,
+      lastActiveDate: new Date('2026-09-11T08:00:00').toDateString(),
+    };
+    State.checkStreak();
+    expect(State.data.daysStreak).toBe(1);
+  });
 });

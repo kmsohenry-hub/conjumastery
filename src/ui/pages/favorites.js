@@ -7,13 +7,15 @@ export function renderFavorites() {
   const container = document.getElementById('favoritesContent');
   const favs = State.data.favorites;
 
+  const emptyHtml =
+    '<div class="empty-state"><div class="empty-icon">⭐</div><h3>Aucun favori</h3><p>Marquez des leçons ou des verbes comme favoris pour les retrouver ici.</p></div>';
+
   if (favs.length === 0) {
-    container.innerHTML =
-      '<div class="empty-state"><div class="empty-icon">⭐</div><h3>Aucun favori</h3><p>Marquez des leçons ou des verbes comme favoris pour les retrouver ici.</p></div>';
+    container.innerHTML = emptyHtml;
     return;
   }
 
-  container.innerHTML = favs
+  const rendered = favs
     .map((f) => {
       if (f.startsWith('verb_')) {
         const verbName = f.replace('verb_', '');
@@ -42,7 +44,10 @@ export function renderFavorites() {
       }
       return '';
     })
+    .filter(Boolean)
     .join('');
+
+  container.innerHTML = rendered || emptyHtml;
 }
 
 export function toggleFav(item, btn) {

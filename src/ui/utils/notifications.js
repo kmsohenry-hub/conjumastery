@@ -22,6 +22,7 @@ export const NotificationManager = {
 
     if (!('Notification' in window)) {
       btn.textContent = 'Non supporté par votre navigateur';
+      btn.classList.remove('active');
       btn.disabled = true;
       return;
     }
@@ -29,8 +30,10 @@ export const NotificationManager = {
     if (Notification.permission === 'granted') {
       btn.textContent = 'Désactiver les notifications (via navigateur)';
       btn.classList.add('active');
+      btn.disabled = false;
     } else if (Notification.permission === 'denied') {
       btn.textContent = 'Notifications bloquées (voir réglages navigateur)';
+      btn.classList.remove('active');
       btn.disabled = true;
     } else {
       btn.textContent = 'Activer les notifications';
@@ -43,12 +46,16 @@ export const NotificationManager = {
     if (!('Notification' in window)) return;
 
     if (Notification.permission === 'default') {
-      Notification.requestPermission().then((permission) => {
-        this.updateUI();
-        if (permission === 'granted') {
-          showToast('✅ Notifications activées', 'success');
-        }
-      });
+      Notification.requestPermission()
+        .then((permission) => {
+          this.updateUI();
+          if (permission === 'granted') {
+            showToast('✅ Notifications activées', 'success');
+          }
+        })
+        .catch(() => {
+          this.updateUI();
+        });
     } else if (Notification.permission === 'granted') {
       showToast('ℹ️ Désactivez-les depuis les paramètres de votre navigateur', 'info');
     }

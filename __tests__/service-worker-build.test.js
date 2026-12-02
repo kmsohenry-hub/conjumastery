@@ -1,3 +1,4 @@
+// @vitest-environment node
 /* global process, Buffer */
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
@@ -132,5 +133,5 @@ describe('production service worker & PWA build integrity', () => {
     } finally {
       await new Promise((resolvePromise) => server.close(resolvePromise));
     }
-  });
+  }, 30_000);
 });

@@ -1,5 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import {
+  getAllIrregularForms,
   getIngForm,
   getRegularPast,
   getPresentSimpleForm,
@@ -177,5 +178,17 @@ describe('getPresentSimpleForm and getConjugation robustness', () => {
     expect(getConjugation(APP_DATA.verbsByBase, 'have', 'present_simple', 'They', false)).toBe(
       'have',
     );
+  });
+
+  test('getAllIrregularForms ignores Object.prototype keys like toString and constructor', () => {
+    expect(() => getAllIrregularForms({}, 'toString')).not.toThrow();
+    expect(getAllIrregularForms({}, 'toString')).toEqual({
+      past: ['toStringed'],
+      pp: ['toStringed'],
+    });
+    expect(() => getAllIrregularForms(APP_DATA.verbsByBase, 'constructor')).not.toThrow();
+    expect(APP_DATA.verbsByBase.toString).toBeUndefined();
+    expect(APP_DATA.tensesById.constructor).toBeUndefined();
+    expect(APP_DATA.specialTopicsById.valueOf).toBeUndefined();
   });
 });

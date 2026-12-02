@@ -1,24 +1,33 @@
 import { escapeHtml } from '../../core/security.js';
 import { State } from '../../core/state/State.js';
 import { APP_DATA } from '../../data/index.js';
+import { getLessonProgress } from '../../core/progression.js';
 
 export function renderDashboard() {
   const d = State.data;
   renderDashboardStats(d);
-  renderDashboardNextLesson(d.completedLessons);
+  renderDashboardNextLesson(d.completedLessons, d);
   const queue = State.getReviewQueue();
   renderDashboardRevisionQueue(queue);
   renderDashboardChart();
 }
 
-export function renderDashboardNextLesson(completedLessons) {
+export function renderDashboardNextLesson(completedLessons, stateData = null) {
   const nextLessonEl = document.getElementById('dashNextLesson');
   const incompleteLessons = [];
-  const completedSet = new Set(completedLessons);
+  const mergedCompleted = Array.from(
+    new Set([
+      ...(Array.isArray(completedLessons) ? completedLessons : []),
+      ...(Array.isArray(stateData?.completedLessons) ? stateData.completedLessons : []),
+    ]),
+  );
+  const effectiveState = stateData
+    ? { ...stateData, completedLessons: mergedCompleted }
+    : { completedLessons: mergedCompleted, tenseStats: {} };
 
   APP_DATA.modules.forEach((mod, modIndex) => {
     mod.lessons.forEach((l) => {
-      if (!completedSet.has(l.id)) {
+      if (!getLessonProgress(effectiveState, l).isMastered) {
         incompleteLessons.push({ ...l, module: mod, moduleIndex: modIndex });
       }
     });

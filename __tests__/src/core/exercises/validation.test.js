@@ -195,6 +195,47 @@ describe('validation.js — smart grammatical equivalence', () => {
     const manySlashes = 'a/b c/d e/f g/h i/j k/l m/n';
     expect(answerMatches('a c e g i k m', manySlashes)).toBe(true);
   });
+
+  test('converts centered/centering to British centred/centring without misspelling', () => {
+    expect(answerMatches('centered', 'centred')).toBe(true);
+    expect(answerMatches('centred', 'centered')).toBe(true);
+    expect(answerMatches('centering', 'centring')).toBe(true);
+    expect(detectAmericanisms('The story is centered on London.')).toEqual([
+      { us: 'centered', uk: 'centred' },
+    ]);
+    expect(getExpectedBritishForm('Centered in London')).toBe('Centred in London');
+  });
+
+  test('expands general subject -s contractions before irregular and -t British past participles', () => {
+    expect(answerMatches("John's known her since 2010.", 'John has known her since 2010.')).toBe(
+      true,
+    );
+    expect(answerMatches("Tom's shown me the photos.", 'Tom has shown me the photos.')).toBe(true);
+    expect(answerMatches("The bird's flown away.", 'The bird has flown away.')).toBe(true);
+    expect(answerMatches("Emma's grown so tall.", 'Emma has grown so tall.')).toBe(true);
+    expect(answerMatches("Sarah's worn that dress.", 'Sarah has worn that dress.')).toBe(true);
+    expect(answerMatches("Sarah's dreamt about it.", 'Sarah has dreamt about it.')).toBe(true);
+    expect(answerMatches("Sarah's dreamed about it.", 'Sarah has dreamt about it.')).toBe(true);
+    expect(answerMatches("John's spelt his name.", 'John has spelt his name.')).toBe(true);
+  });
+
+  test('normalizes curly typographic double quotes including conditional inversions', () => {
+    expect(normalizeAnswer('“She works every day.”')).toBe('she works every day');
+    expect(answerMatches('“She works every day.”', 'She works every day.')).toBe(true);
+    expect(
+      answerMatches(
+        '“If it rains tomorrow, we will stay home.”',
+        'We will stay home if it rains tomorrow.',
+      ),
+    ).toBe(true);
+  });
+
+  test('caps expansion of repeated ambiguous contractions to prevent exponential blowup', () => {
+    const repeated = "he's ".repeat(22) + 'here';
+    const start = Date.now();
+    expect(answerMatches(repeated, 'completely different sentence')).toBe(false);
+    expect(Date.now() - start).toBeLessThan(500);
+  });
 });
 
 describe('generator + validation integration across exercise modes', () => {

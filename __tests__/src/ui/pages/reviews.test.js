@@ -61,4 +61,16 @@ describe('reviews page', () => {
       true,
     );
   });
+
+  it('does not hijack an exercise session that already started before the revision timer fires', () => {
+    startExercise.mockClear();
+    document.body.innerHTML =
+      '<div id="revisionContent"></div><div id="page-exercises" class="page active"><div id="exerciseArea" style="display:block"></div></div>';
+    mockState.getReviewQueue.mockReturnValue([
+      { tenseId: 'present_simple', errors: 2, interval: 10 },
+    ]);
+    startRevisionSession();
+    vi.advanceTimersByTime(150);
+    expect(startExercise).not.toHaveBeenCalled();
+  });
 });

@@ -108,6 +108,23 @@ describe('announceUpdate edge cases', () => {
       Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: original });
     }
   });
+
+  it('prompts again when a newer waiting worker replaces an earlier waiting worker on the same registration', () => {
+    const workerV2 = { postMessage: vi.fn() };
+    const workerV3 = { postMessage: vi.fn() };
+    const registration = { waiting: workerV2 };
+    document.body.innerHTML = '<div id="toastContainer"></div>';
+
+    const firstToast = announceUpdate(registration, { reload: vi.fn() });
+    expect(firstToast).not.toBeNull();
+    // Same waiting worker is deduplicated
+    expect(announceUpdate(registration, { reload: vi.fn() })).toBeNull();
+
+    // New deployment arrives on the same registration instance
+    registration.waiting = workerV3;
+    const secondToast = announceUpdate(registration, { reload: vi.fn() });
+    expect(secondToast).not.toBeNull();
+  });
 });
 
 describe('service worker registration', () => {

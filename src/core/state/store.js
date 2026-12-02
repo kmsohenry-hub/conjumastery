@@ -8,7 +8,18 @@ export const MAX_ACTIVITY_LOG_ENTRIES = 100;
 export const MAX_SRS_EASE = 3.0;
 export const MAX_SRS_INTERVAL_MINUTES = 365 * 24 * 60;
 
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+export const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function toSafeInt(val, fallback = 0, min = 0) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < min) return fallback;
+  return Math.floor(num);
+}
+
+function toSafeTimestamp(val) {
+  const ts = new Date(val).getTime();
+  return Number.isFinite(ts) ? ts : 0;
+}
 
 function toArray(val) {
   return Array.isArray(val) ? val : [];
@@ -59,37 +70,31 @@ export function mergeStates(local, remote) {
   if (!isPlainObject(remote)) return cloneState(local);
   if (!isPlainObject(local)) return cloneState(remote);
 
-  const xp = Math.max(Number(local.xp) || 0, Number(remote.xp) || 0);
+  const xp = Math.max(toSafeInt(local.xp), toSafeInt(remote.xp));
   const level = Math.max(
-    Number(local.level) || 1,
-    Number(remote.level) || 1,
+    toSafeInt(local.level, 1, 1),
+    toSafeInt(remote.level, 1, 1),
     Math.floor(xp / 100) + 1,
   );
 
-  let correctAnswers = Math.max(
-    Number(local.correctAnswers) || 0,
-    Number(remote.correctAnswers) || 0,
-  );
-  const incorrectAnswers = Math.max(
-    Number(local.incorrectAnswers) || 0,
-    Number(remote.incorrectAnswers) || 0,
+  let correctAnswers = Math.max(toSafeInt(local.correctAnswers), toSafeInt(remote.correctAnswers));
+  let incorrectAnswers = Math.max(
+    toSafeInt(local.incorrectAnswers),
+    toSafeInt(remote.incorrectAnswers),
   );
   let totalExercises = Math.max(
-    Number(local.totalExercises) || 0,
-    Number(remote.totalExercises) || 0,
+    toSafeInt(local.totalExercises),
+    toSafeInt(remote.totalExercises),
     correctAnswers + incorrectAnswers,
   );
 
-  const currentStreak = Math.max(
-    Number(local.currentStreak) || 0,
-    Number(remote.currentStreak) || 0,
-  );
+  const currentStreak = Math.max(toSafeInt(local.currentStreak), toSafeInt(remote.currentStreak));
   const bestStreak = Math.max(
-    Number(local.bestStreak) || 0,
-    Number(remote.bestStreak) || 0,
+    toSafeInt(local.bestStreak),
+    toSafeInt(remote.bestStreak),
     currentStreak,
   );
-  const daysStreak = Math.max(Number(local.daysStreak) || 0, Number(remote.daysStreak) || 0);
+  const daysStreak = Math.max(toSafeInt(local.daysStreak), toSafeInt(remote.daysStreak));
 
   // Date d'activité la plus récente (tolérante aux dates corrompues)
   let lastActiveDate = local.lastActiveDate;
@@ -120,14 +125,15 @@ export function mergeStates(local, remote) {
     if (FORBIDDEN_KEYS.has(tid)) continue;
     const l = isPlainObject(localTenses[tid]) ? localTenses[tid] : { correct: 0, total: 0 };
     const r = isPlainObject(remoteTenses[tid]) ? remoteTenses[tid] : { correct: 0, total: 0 };
-    const c = Math.max(Number(l.correct) || 0, Number(r.correct) || 0);
-    const t = Math.max(Number(l.total) || 0, Number(r.total) || 0, c);
+    const c = Math.max(toSafeInt(l.correct), toSafeInt(r.correct));
+    const t = Math.max(toSafeInt(l.total), toSafeInt(r.total), c);
     tenseStats[tid] = { correct: c, total: t };
     sumTenseCorrect += c;
     sumTenseTotal += t;
   }
 
   correctAnswers = Math.max(correctAnswers, sumTenseCorrect);
+  incorrectAnswers = Math.max(incorrectAnswers, Math.max(0, sumTenseTotal - sumTenseCorrect));
   totalExercises = Math.max(totalExercises, sumTenseTotal, correctAnswers + incorrectAnswers);
 
   // Spaced Repetition : conserver l'état le plus à jour sans aliaser les références
@@ -158,7 +164,7 @@ export function mergeStates(local, remote) {
     }
   }
   const activityLog = Array.from(actMap.values())
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    .sort((a, b) => toSafeTimestamp(a.date) - toSafeTimestamp(b.date))
     .slice(-MAX_ACTIVITY_LOG_ENTRIES);
 
   // Error Log : fusion dédupliquée et bornée à MAX_ERROR_LOG_ENTRIES
@@ -169,7 +175,7 @@ export function mergeStates(local, remote) {
     }
   }
   const errorLog = Array.from(errMap.values())
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    .sort((a, b) => toSafeTimestamp(a.date) - toSafeTimestamp(b.date))
     .slice(-MAX_ERROR_LOG_ENTRIES);
 
   // Settings
