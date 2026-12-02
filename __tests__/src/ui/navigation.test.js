@@ -95,6 +95,8 @@ vi.mock('../../../src/ui/pages/favorites.js', () => ({
 }));
 vi.mock('../../../src/ui/pages/stats.js', () => ({ renderStats: mocks.renderStats }));
 
+import { State } from '../../../src/core/state/State.js';
+import { defaultState } from '../../../src/core/state/store.js';
 import {
   VALID_PAGES,
   closeModal,
@@ -754,5 +756,33 @@ describe('navigation', () => {
     textarea.dispatchEvent(enterEvent);
     expect(enterEvent.defaultPrevented).toBe(true);
     expect(mocks.validateExercise).toHaveBeenCalled();
+  });
+
+  it('does not throw when Enter or Space keydown is dispatched on window or document', () => {
+    const errors = [];
+    const onError = (ev) => {
+      errors.push(ev.error || ev.message);
+      ev.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    try {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: false }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  it('setTheme normalizes unknown theme names and does not throw when State.data.settings is frozen', () => {
+    State.data = { ...defaultState };
+    expect(Object.isFrozen(State.data.settings)).toBe(true);
+    expect(() => setTheme('dark')).not.toThrow();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(State.data.settings.theme).toBe('dark');
+
+    setTheme('invalid-theme');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(State.data.settings.theme).toBe('light');
   });
 });

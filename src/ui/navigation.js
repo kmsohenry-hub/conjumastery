@@ -255,22 +255,28 @@ export function toggleTheme() {
 }
 
 export function setTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
+  const normalized = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', normalized);
   const themeBtn = document.getElementById('themeBtn');
-  if (themeBtn) themeBtn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  if (themeBtn) themeBtn.textContent = normalized === 'dark' ? '☀️' : '🌙';
   const lightBtn = document.getElementById('lightModeBtn');
   const darkBtn = document.getElementById('darkModeBtn');
   if (lightBtn) {
-    lightBtn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
-    lightBtn.classList.toggle('btn-primary', theme === 'light');
-    lightBtn.classList.toggle('btn-outline', theme !== 'light');
+    lightBtn.setAttribute('aria-pressed', normalized === 'light' ? 'true' : 'false');
+    lightBtn.classList.toggle('btn-primary', normalized === 'light');
+    lightBtn.classList.toggle('btn-outline', normalized !== 'light');
   }
   if (darkBtn) {
-    darkBtn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
-    darkBtn.classList.toggle('btn-primary', theme === 'dark');
-    darkBtn.classList.toggle('btn-outline', theme !== 'dark');
+    darkBtn.setAttribute('aria-pressed', normalized === 'dark' ? 'true' : 'false');
+    darkBtn.classList.toggle('btn-primary', normalized === 'dark');
+    darkBtn.classList.toggle('btn-outline', normalized !== 'dark');
   }
-  State.data.settings.theme = theme;
+  if (State.data) {
+    State.data = {
+      ...State.data,
+      settings: { ...(State.data.settings || {}), theme: normalized },
+    };
+  }
   State.save();
 }
 
@@ -360,10 +366,10 @@ window.addEventListener('keydown', (e) => {
     const target = e.target;
     if (
       target &&
-      (target.getAttribute('role') === 'button' ||
-        target.classList.contains('nav-item') ||
-        target.classList.contains('mode-card') ||
-        target.classList.contains('lesson-card-trigger'))
+      (target.getAttribute?.('role') === 'button' ||
+        target.classList?.contains('nav-item') ||
+        target.classList?.contains('mode-card') ||
+        target.classList?.contains('lesson-card-trigger'))
     ) {
       if (
         target.tagName === 'BUTTON' ||
@@ -553,7 +559,8 @@ export function initEventDelegation() {
         const lId =
           actionEl.dataset.lessonId ||
           (actionEl.dataset.tenseId
-            ? getOrderedLessons().find((l) => l.tenseId === actionEl.dataset.tenseId)?.id
+            ? getOrderedLessons().find((l) => l.tenseId === actionEl.dataset.tenseId)?.id ||
+              APP_DATA.specialTopicsById?.[actionEl.dataset.tenseId]?.lessonId
             : null);
         const prevLesson = lId ? getPreviousLesson(lId) : null;
         const prereqTitle = prevLesson ? `« ${prevLesson.title} »` : 'la leçon précédente';

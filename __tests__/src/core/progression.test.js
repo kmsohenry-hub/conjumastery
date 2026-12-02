@@ -141,4 +141,45 @@ describe('progression (75% sequential unlocking engine)', () => {
     expect(isTenseUnlocked(state, 'unknown_tense')).toBe(true);
     expect(getUnlockedTenseIds(state, [])).toEqual(['present_simple']);
   });
+
+  it('tracks mastery and sequential unlocking for passive_voice and reported_speech via tenseStats', () => {
+    const ordered = getOrderedLessons(APP_DATA.modules);
+    const completedPrior = ordered
+      .filter((l) => l.id !== 'l_passive' && l.id !== 'l_reported')
+      .map((l) => l.id);
+
+    const partialPassiveState = {
+      completedLessons: completedPrior,
+      tenseStats: { passive_voice: { correct: 6, total: 10 } },
+    };
+    const passiveLesson = ordered.find((l) => l.id === 'l_passive');
+    expect(getLessonProgress(partialPassiveState, passiveLesson)).toEqual({
+      isCompleted: false,
+      accuracy: 60,
+      rawAccuracy: 60,
+      attempts: 10,
+      isMastered: false,
+    });
+    expect(isLessonUnlocked(partialPassiveState, 'l_reported')).toBe(false);
+    expect(isTenseUnlocked(partialPassiveState, 'reported_speech')).toBe(false);
+
+    const masteredPassiveState = {
+      completedLessons: completedPrior,
+      tenseStats: { passive_voice: { correct: 8, total: 10 } },
+    };
+    expect(getLessonProgress(masteredPassiveState, passiveLesson).isMastered).toBe(true);
+    expect(isLessonUnlocked(masteredPassiveState, 'l_reported')).toBe(true);
+    expect(isTenseUnlocked(masteredPassiveState, 'reported_speech')).toBe(true);
+    expect(isTenseUnlocked({ completedLessons: [], tenseStats: {} }, 'passive_voice')).toBe(false);
+  });
+
+  it('clamps rawAccuracy and accuracy to 100% when corrupted tenseStats have correct > total', () => {
+    const lesson = { id: 'l_present_simple', tenseId: 'present_simple' };
+    const progress = getLessonProgress(
+      { completedLessons: [], tenseStats: { present_simple: { correct: 15, total: 10 } } },
+      lesson,
+    );
+    expect(progress.rawAccuracy).toBe(100);
+    expect(progress.accuracy).toBe(100);
+  });
 });

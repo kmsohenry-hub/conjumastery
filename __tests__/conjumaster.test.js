@@ -735,6 +735,16 @@ describe('app UI and data management', () => {
     expect(elements.get('streakPlural').textContent).toBe('s');
     expect(elements.get('revisionBadge').textContent).toBe(2);
     expect(Number(elements.get('lessonsBadge').textContent)).toBeGreaterThan(0);
+
+    // Mastered lessons via >=75% tenseStats also decrement remaining lessonsBadge count
+    State.data = {
+      ...State.data,
+      completedLessons: [],
+      tenseStats: { present_simple: { correct: 8, total: 10 } },
+    };
+    appWindow.updateUI();
+    const totalLessons = APP_DATA.modules.reduce((acc, m) => acc + m.lessons.length, 0);
+    expect(elements.get('lessonsBadge').textContent).toBe(totalLessons - 1);
   });
 
   test('updateUI tolerates missing optional badges', () => {
@@ -775,6 +785,7 @@ describe('app UI and data management', () => {
       <div id="revisionBadge"></div><div id="dashChart"></div>
     `;
     global.document = appWindow.document;
+    appWindow.document.documentElement.setAttribute('data-theme', 'dark');
     try {
       appWindow.resetProgress();
     } finally {
@@ -784,6 +795,7 @@ describe('app UI and data management', () => {
 
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(State.data.xp).toBe(0);
+    expect(appWindow.document.documentElement.getAttribute('data-theme')).toBe('light');
   });
 
   test('resetProgress leaves state untouched when confirmation is declined', () => {

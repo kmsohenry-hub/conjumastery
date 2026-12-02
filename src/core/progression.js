@@ -24,6 +24,18 @@ export function getOrderedLessons(modules = APP_DATA.modules) {
   return ordered;
 }
 
+function getLessonTopicId(lesson) {
+  if (!lesson) return null;
+  if (lesson.tenseId) return lesson.tenseId;
+  const specialTopics = APP_DATA.specialTopicsById || {};
+  for (const topic of Object.values(specialTopics)) {
+    if (topic.lessonId === lesson.id) {
+      return topic.id;
+    }
+  }
+  return null;
+}
+
 /**
  * Computes the user's progress and mastery status (threshold: 75%) for a lesson.
  */
@@ -36,10 +48,12 @@ export function getLessonProgress(stateData, lesson) {
     : [];
   const isCompleted = completedLessons.includes(lesson.id);
 
-  const stats = lesson.tenseId ? stateData?.tenseStats?.[lesson.tenseId] : null;
+  const topicId = getLessonTopicId(lesson);
+  const stats = topicId ? stateData?.tenseStats?.[topicId] : null;
   const attempts = Number(stats?.total) || 0;
   const correct = Number(stats?.correct) || 0;
-  const rawAccuracy = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+  const rawAccuracy =
+    attempts > 0 ? Math.min(100, Math.max(0, Math.round((correct / attempts) * 100))) : 0;
   const accuracy = isCompleted ? Math.max(rawAccuracy, 100) : rawAccuracy;
   const isMastered = isCompleted || (attempts > 0 && rawAccuracy >= UNLOCK_THRESHOLD);
 
@@ -93,7 +107,7 @@ export function isLessonUnlocked(stateData, lessonId, modules = APP_DATA.modules
 export function isTenseUnlocked(stateData, tenseId, modules = APP_DATA.modules) {
   if (!tenseId) return true;
   const ordered = getOrderedLessons(modules);
-  const lesson = ordered.find((l) => l.tenseId === tenseId);
+  const lesson = ordered.find((l) => getLessonTopicId(l) === tenseId);
   if (!lesson) return true;
   return isLessonUnlocked(stateData, lesson.id, modules);
 }

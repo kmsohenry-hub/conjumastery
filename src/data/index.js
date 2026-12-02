@@ -20,22 +20,30 @@ const APP_DATA = {
   stativeVerbs,
 };
 
-// O(1) indexes are part of the data-layer contract.
-APP_DATA.tensesById = Object.fromEntries(tenses.map((tense) => [tense.id, tense]));
-APP_DATA.verbsByBase = Object.fromEntries(irregularVerbs.map((verb) => [verb.base, verb]));
-APP_DATA.specialTopicsById = Object.freeze({
-  passive_voice: Object.freeze({
-    id: 'passive_voice',
-    name: 'Passive Voice',
-    nameFR: 'Voix Passive',
-    lessonId: 'l_passive',
+// O(1) indexes are part of the data-layer contract (null-prototype to avoid Object.prototype collisions).
+APP_DATA.tensesById = Object.assign(
+  Object.create(null),
+  Object.fromEntries(tenses.map((tense) => [tense.id, tense])),
+);
+APP_DATA.verbsByBase = Object.assign(
+  Object.create(null),
+  Object.fromEntries(irregularVerbs.map((verb) => [verb.base, verb])),
+);
+APP_DATA.specialTopicsById = Object.freeze(
+  Object.assign(Object.create(null), {
+    passive_voice: Object.freeze({
+      id: 'passive_voice',
+      name: 'Passive Voice',
+      nameFR: 'Voix Passive',
+      lessonId: 'l_passive',
+    }),
+    reported_speech: Object.freeze({
+      id: 'reported_speech',
+      name: 'Reported Speech',
+      nameFR: 'Discours Indirect',
+      lessonId: 'l_reported',
+    }),
   }),
-  reported_speech: Object.freeze({
-    id: 'reported_speech',
-    name: 'Reported Speech',
-    nameFR: 'Discours Indirect',
-    lessonId: 'l_reported',
-  }),
-});
+);
 
 export { APP_DATA };

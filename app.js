@@ -59,6 +59,7 @@ import { renderStats } from './src/ui/pages/stats.js';
 
 import { State } from './src/core/state/State.js';
 import { defaultState, MAX_SRS_EASE, MAX_SRS_INTERVAL_MINUTES } from './src/core/state/store.js';
+import { getLessonProgress } from './src/core/progression.js';
 
 // ============================================================
 // 2. EXERCISE ENGINE & IMPORT VALIDATION
@@ -73,6 +74,10 @@ function isPlainObject(value) {
 
 function cleanNumber(value, fallback = 0, min = 0) {
   return typeof value === 'number' && Number.isFinite(value) && value >= min ? value : fallback;
+}
+
+function cleanInt(value, fallback = 0, min = 0) {
+  return Math.floor(cleanNumber(value, fallback, min));
 }
 
 function cleanCompletedLessons(value) {
@@ -117,8 +122,8 @@ function cleanTenseStats(value) {
       .map(([tenseId, stats]) => [
         tenseId,
         {
-          correct: cleanNumber(stats.correct),
-          total: cleanNumber(stats.total),
+          correct: cleanInt(stats.correct),
+          total: cleanInt(stats.total),
         },
       ])
       .filter(([, stats]) => stats.total >= stats.correct),
@@ -166,13 +171,14 @@ function cleanActivityLog(value) {
         .filter(
           (entry) =>
             isPlainObject(entry) &&
+            typeof entry.date === 'string' &&
             Number.isFinite(entry.xp) &&
             entry.xp >= 0 &&
             Number.isFinite(Date.parse(entry.date)),
         )
         .map((entry) => ({
           date: entry.date,
-          xp: entry.xp,
+          xp: Math.floor(entry.xp),
         }))
         .slice(-100)
     : [];
@@ -191,26 +197,26 @@ export function validateImportedState(raw) {
     tenseTotalSum += s.total;
   }
 
-  const rawCorrect = cleanNumber(data.correctAnswers);
-  const rawIncorrect = cleanNumber(data.incorrectAnswers);
-  const rawTotal = cleanNumber(data.totalExercises);
-  const currentStreak = cleanNumber(data.currentStreak);
-  const bestStreak = Math.max(cleanNumber(data.bestStreak), currentStreak);
+  const rawCorrect = cleanInt(data.correctAnswers);
+  const rawIncorrect = cleanInt(data.incorrectAnswers);
+  const rawTotal = cleanInt(data.totalExercises);
+  const currentStreak = cleanInt(data.currentStreak);
+  const bestStreak = Math.max(cleanInt(data.bestStreak), currentStreak);
 
   const correctAnswers = Math.max(rawCorrect, tenseCorrectSum);
-  const incorrectAnswers = rawIncorrect;
+  const incorrectAnswers = Math.max(rawIncorrect, Math.max(0, tenseTotalSum - tenseCorrectSum));
   const totalExercises = Math.max(rawTotal, tenseTotalSum, correctAnswers + incorrectAnswers);
 
   return {
     ...defaultState,
-    xp: cleanNumber(data.xp),
-    level: cleanNumber(data.level, defaultState.level, 1),
+    xp: cleanInt(data.xp),
+    level: cleanInt(data.level, defaultState.level, 1),
     totalExercises,
     correctAnswers,
     incorrectAnswers,
     bestStreak,
     currentStreak,
-    daysStreak: cleanNumber(data.daysStreak),
+    daysStreak: cleanInt(data.daysStreak),
     lastActiveDate: cleanLastActiveDate(data.lastActiveDate),
     completedLessons: cleanCompletedLessons(data.completedLessons),
     tenseStats,
@@ -255,6 +261,7 @@ export function handleImportFile(file) {
   reader.onload = (ev) => {
     try {
       const data = validateImportedState(JSON.parse(ev.target.result));
+      State.resetSessionPromotions();
       State.data = data;
       setTheme(data.settings.theme);
       updateUI();
@@ -317,6 +324,7 @@ function resetProgress() {
     )
   ) {
     State.reset();
+    setTheme(State.data.settings?.theme === 'dark' ? 'dark' : 'light');
     navigateTo('dashboard');
   }
 }
@@ -350,10 +358,9 @@ function updateUI() {
   const lessonsBadge = document.getElementById('lessonsBadge');
   if (lessonsBadge) {
     let incomplete = 0;
-    const completedSet = new Set(d.completedLessons);
     APP_DATA.modules.forEach((mod) =>
       mod.lessons.forEach((l) => {
-        if (!completedSet.has(l.id)) incomplete++;
+        if (!getLessonProgress(d, l).isMastered) incomplete++;
       }),
     );
     lessonsBadge.textContent = incomplete;

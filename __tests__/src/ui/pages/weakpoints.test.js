@@ -55,4 +55,14 @@ describe('weakpoints page DOM and event delegation (AUDIT-01, 02, 03, 04)', () =
     btn.click();
     expect(startTenseMock).toHaveBeenCalledWith('past_simple');
   });
+
+  it('uses singular "1 erreur" when a weakpoint has exactly 1 error', () => {
+    mockState.getWeakPoints.mockReturnValue([
+      { tenseId: 'present_simple', accuracy: 2 / 3, total: 3, errors: 1 },
+    ]);
+    renderWeakpoints();
+    const text = document.getElementById('weakpointsContent').textContent;
+    expect(text).toContain('1 erreur');
+    expect(text).not.toContain('1 erreurs');
+  });
 });

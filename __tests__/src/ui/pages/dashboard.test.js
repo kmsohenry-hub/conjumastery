@@ -112,4 +112,13 @@ describe('dashboard page', () => {
     renderDashboard();
     expect(document.getElementById('dashXP').textContent).toBe('150');
   });
+
+  it('advances next lesson when a lesson is mastered via >=75% tenseStats without being in completedLessons', () => {
+    renderDashboardNextLesson([], {
+      completedLessons: [],
+      tenseStats: { present_simple: { correct: 8, total: 10 } },
+    });
+    const title = document.querySelector('#dashNextLesson .lesson-title')?.textContent;
+    expect(title).toBe('Present Continuous');
+  });
 });

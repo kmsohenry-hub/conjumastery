@@ -16,7 +16,10 @@ const splitForms = (forms) =>
  * Pour les verbes réguliers, renvoie un tableau à un seul élément.
  */
 export function getAllIrregularForms(verbsByBase, verb) {
-  const irreg = verbsByBase[verb];
+  const irreg =
+    verbsByBase && Object.prototype.hasOwnProperty.call(verbsByBase, verb)
+      ? verbsByBase[verb]
+      : null;
   if (irreg) {
     return {
       past: splitForms(irreg.past),

@@ -28,8 +28,13 @@ function validateBranchName(branch) {
     typeof branch !== 'string' ||
     !branch ||
     branch.includes('..') ||
+    branch.includes('//') ||
     branch.startsWith('/') ||
     branch.endsWith('/') ||
+    branch.startsWith('.') ||
+    branch.endsWith('.') ||
+    branch.includes('/.') ||
+    branch.includes('./') ||
     branch.startsWith('-') ||
     branch.endsWith('.lock') ||
     !SAFE_BRANCH_RE.test(branch)
@@ -37,6 +42,13 @@ function validateBranchName(branch) {
     throw new Error('Invalid branch name');
   }
   return branch;
+}
+
+function encodeBranchRefPath(branch) {
+  return branch
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
 }
 
 function validateRepoPath(filePath) {
@@ -115,6 +127,9 @@ export function createGitHubService({
         parsed = JSON.parse(rawText);
       } catch {
         parsed = { message: sanitizeText(rawText, token) };
+      }
+      if (!response.ok && parsed && typeof parsed.message === 'string') {
+        parsed.message = sanitizeText(parsed.message, token);
       }
     }
 
@@ -234,7 +249,7 @@ export function createGitHubService({
 
     const refRes = await request(
       'GET',
-      `/repos/${target.owner}/${target.repo}/git/ref/heads/${encodeURIComponent(sourceBranch)}`,
+      `/repos/${target.owner}/${target.repo}/git/ref/heads/${encodeBranchRefPath(sourceBranch)}`,
     );
     const baseSha = refRes.data.object.sha;
 
@@ -332,7 +347,7 @@ export function createGitHubService({
     if (!parentSha) {
       const refRes = await request(
         'GET',
-        `/repos/${target.owner}/${target.repo}/git/ref/heads/${encodeURIComponent(safeBranch)}`,
+        `/repos/${target.owner}/${target.repo}/git/ref/heads/${encodeBranchRefPath(safeBranch)}`,
       );
       parentSha = refRes.data.object.sha;
     }
@@ -391,7 +406,7 @@ export function createGitHubService({
 
     const updatedRefRes = await request(
       'PATCH',
-      `/repos/${target.owner}/${target.repo}/git/refs/heads/${encodeURIComponent(safeBranch)}`,
+      `/repos/${target.owner}/${target.repo}/git/refs/heads/${encodeBranchRefPath(safeBranch)}`,
       {
         body: {
           sha: newCommitRes.data.sha,
@@ -470,7 +485,7 @@ export function createGitHubService({
   }) {
     const target = validateRepo(owner, repo);
     const num = Number(pullNumber);
-    if (!Number.isInteger(num) || num <= 0) {
+    if (!Number.isSafeInteger(num) || num <= 0) {
       throw new Error('Invalid pull request number');
     }
     const payload = {};
@@ -498,7 +513,7 @@ export function createGitHubService({
   }) {
     const target = validateRepo(owner, repo);
     const num = Number(pullNumber);
-    if (!Number.isInteger(num) || num <= 0) {
+    if (!Number.isSafeInteger(num) || num <= 0) {
       throw new Error('Invalid pull request number');
     }
     const method = ['merge', 'squash', 'rebase'].includes(mergeMethod) ? mergeMethod : 'squash';
@@ -524,7 +539,7 @@ export function createGitHubService({
     repo = defaultRepo,
   } = {}) {
     const target = validateRepo(owner, repo);
-    const limit = Math.min(Math.max(Number(perPage) || 10, 1), 50);
+    const limit = Math.floor(Math.min(Math.max(Number(perPage) || 10, 1), 50));
     const branchParam = branch ? `&branch=${encodeURIComponent(validateBranchName(branch))}` : '';
     const res = await request(
       'GET',
@@ -544,7 +559,7 @@ export function createGitHubService({
   async function listRunJobs({ runId, owner = defaultOwner, repo = defaultRepo }) {
     const target = validateRepo(owner, repo);
     const id = Number(runId);
-    if (!Number.isInteger(id) || id <= 0) {
+    if (!Number.isSafeInteger(id) || id <= 0) {
       throw new Error('Invalid workflow run id');
     }
     const res = await request(

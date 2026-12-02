@@ -211,4 +211,59 @@ describe('session, special topics, persistence & SRS stability regressions', () 
     expect(sanitized.activityLog).toHaveLength(MAX_ACTIVITY_LOG_ENTRIES);
     expect(vi.fn).toBeTypeOf('function');
   });
+
+  it('blocks Object.prototype keys across import validation, State.recordAnswer, and stats error aggregation', () => {
+    const imported = validateImportedState({
+      favorites: ['toString', 'constructor', 'verb_toString', 'verb_constructor', 'verb_go'],
+      tenseStats: {
+        toString: { correct: 1, total: 2 },
+        constructor: { correct: 1, total: 1 },
+        present_simple: { correct: 2, total: 3 },
+      },
+      spacedRepetition: {
+        valueOf: { interval: 5, nextReview: 1000, ease: 2.5, errors: 1 },
+      },
+      errorLog: [
+        { tenseId: 'toString', date: '2026-11-20T10:00:00.000Z' },
+        { tenseId: 'present_simple', date: '2026-11-20T10:01:00.000Z' },
+      ],
+    });
+
+    expect(imported.favorites).toEqual(['verb_go']);
+    expect(Object.keys(imported.tenseStats)).toEqual(['present_simple']);
+    expect(Object.keys(imported.spacedRepetition)).toEqual([]);
+    expect(imported.errorLog.map((e) => e.tenseId)).toEqual(['present_simple']);
+
+    // State.recordAnswer ignores forbidden/empty tenseIds without touching streak or spacedRepetition
+    State.reset();
+    State.recordAnswer('constructor', true);
+    State.recordAnswer('constructor', true);
+    State.recordAnswer('__proto__', false);
+    State.recordAnswer('', true);
+    expect(State.data.daysStreak).toBe(0);
+    expect(State.data.lastActiveDate).toBeNull();
+    expect(Object.prototype.hasOwnProperty.call(State.data.spacedRepetition, 'constructor')).toBe(
+      false,
+    );
+    expect(State.sessionPromotedTenses.size).toBe(0);
+
+    // renderStats aggregates errorLog using a null-prototype map so 'toString' never prints native function source
+    document.body.innerHTML = `
+      <span id="statTotal"></span>
+      <span id="statCorrect"></span>
+      <span id="statIncorrect"></span>
+      <span id="statStreak"></span>
+      <div id="statsChart"></div>
+      <div id="activityLog"></div>
+      <div id="commonErrors"></div>
+    `;
+    State.data = {
+      ...State.data,
+      errorLog: [{ tenseId: 'toString', date: '2026-11-20T10:00:00.000Z' }],
+    };
+    renderStats();
+    const errorsText = document.getElementById('commonErrors').textContent;
+    expect(errorsText).not.toContain('function toString');
+    expect(errorsText).toContain('1 erreur');
+  });
 });

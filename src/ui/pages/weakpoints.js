@@ -31,7 +31,7 @@ export function renderWeakpoints() {
           </div>
           <div style="flex:1;min-width:160px">
             <div style="font-weight:700">${escapeHtml(topic ? topic.nameFR : w.tenseId)}</div>
-            <div style="font-size:0.8rem;color:var(--text-light)">${w.total} exercices • ${w.errors} erreurs</div>
+            <div style="font-size:0.8rem;color:var(--text-light)">${w.total} exercices • ${w.errors} erreur${w.errors > 1 ? 's' : ''}</div>
             <div class="progress-bar" style="height:6px;margin-top:6px">
               <div class="progress-fill ${accuracy < 50 ? 'warning' : 'success'}" style="width:${accuracy}%"></div>
             </div>

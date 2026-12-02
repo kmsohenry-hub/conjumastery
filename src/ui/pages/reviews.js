@@ -56,6 +56,8 @@ export function startRevisionSession() {
     pendingRevisionTimer = null;
     const exercisesPage = document.getElementById('page-exercises');
     if (exercisesPage && !exercisesPage.classList.contains('active')) return;
+    const exerciseArea = document.getElementById('exerciseArea');
+    if (exerciseArea && exerciseArea.style.display === 'block') return;
     startExercise('mixed', tenses, 'intermediate', tenses.length, null, true);
   }, 100);
 }

@@ -1,6 +1,6 @@
 import { showToast } from './ui/utils/toast.js';
 
-const promptedRegistrations = new WeakSet();
+const promptedWorkers = new WeakSet();
 
 export function updateOnlineStatus() {
   const indicator = document.getElementById('offlineIndicator');
@@ -9,8 +9,9 @@ export function updateOnlineStatus() {
 }
 
 export function announceUpdate(registration, { reload }) {
-  if (promptedRegistrations.has(registration) || !registration?.waiting) return null;
-  promptedRegistrations.add(registration);
+  const waitingWorker = registration?.waiting;
+  if (!waitingWorker || promptedWorkers.has(waitingWorker)) return null;
+  promptedWorkers.add(waitingWorker);
 
   const applyUpdate = () => {
     const waitingWorker = registration.waiting;

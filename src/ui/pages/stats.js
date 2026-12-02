@@ -64,7 +64,7 @@ export function renderStats() {
     errorsEl.innerHTML =
       '<p style="color:var(--text-light);font-size:0.85rem">Aucune erreur enregistrée</p>';
   } else {
-    const tenseErrors = {};
+    const tenseErrors = Object.create(null);
     d.errorLog.forEach((e) => {
       tenseErrors[e.tenseId] = (tenseErrors[e.tenseId] || 0) + 1;
     });

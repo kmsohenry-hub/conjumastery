@@ -109,4 +109,10 @@ describe('favorites page DOM and event delegation (AUDIT-01, 02, 03, 04)', () =>
     toggleFav('verb_go', btn);
     expect(document.querySelector('.fav-btn[data-fav-id="verb_go"]')).toBeNull();
   });
+
+  it('renders empty state instead of blank screen when favorites only contain stale unknown IDs', () => {
+    mockState.data.favorites = ['unknown_tense', 'verb_nonexistent'];
+    renderFavorites();
+    expect(document.getElementById('favoritesContent').innerHTML).toContain('Aucun favori');
+  });
 });

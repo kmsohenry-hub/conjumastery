@@ -89,6 +89,23 @@ describe('NotificationManager.updateUI', () => {
     expect(button.disabled).toBe(false);
     expect(button.classList.contains('active')).toBe(false);
   });
+
+  it('clears stale disabled and active states when notification permission transitions', () => {
+    setNotificationApi('denied');
+    NotificationManager.updateUI();
+    const button = document.getElementById('notificationToggleBtn');
+    expect(button.disabled).toBe(true);
+
+    setNotificationApi('granted');
+    NotificationManager.updateUI();
+    expect(button.disabled).toBe(false);
+    expect(button.classList.contains('active')).toBe(true);
+
+    setNotificationApi('denied');
+    NotificationManager.updateUI();
+    expect(button.disabled).toBe(true);
+    expect(button.classList.contains('active')).toBe(false);
+  });
 });
 
 describe('NotificationManager.init', () => {
@@ -149,6 +166,18 @@ describe('NotificationManager.toggle', () => {
       'ℹ️ Désactivez-les depuis les paramètres de votre navigateur',
       'info',
     );
+  });
+
+  it('handles rejected Notification.requestPermission promises without unhandled rejection', async () => {
+    const NotificationMock = setNotificationApi('default');
+    NotificationMock.requestPermission.mockRejectedValue(new Error('permission blocked'));
+
+    NotificationManager.toggle();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(NotificationMock.requestPermission).toHaveBeenCalledTimes(1);
+    expect(mockShowToast).not.toHaveBeenCalled();
   });
 });
 

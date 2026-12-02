@@ -7,7 +7,7 @@ import {
 } from '../../../src/core/state/store.js';
 import { saveState } from '../../../src/core/persistence/storage.js';
 import { State, setupStorageSync } from '../../../src/core/state/State.js';
-import { validateImportedState } from '../../../app.js';
+import { handleImportFile, validateImportedState } from '../../../app.js';
 import { renderDashboardStats } from '../../../src/ui/pages/dashboard.js';
 
 describe('Reliability, Quotas & Multi-tab Sync (Issues #105, #110, #109)', () => {
@@ -176,6 +176,74 @@ describe('Reliability, Quotas & Multi-tab Sync (Issues #105, #110, #109)', () =>
       expect(State.data.completedLessons).toContain('l_present_simple');
       expect(State.data.completedLessons).toContain('l_past_simple');
       expect(State.data.favorites).toContain('verb_be');
+    });
+
+    it('reconciles incorrectAnswers with tenseStats errors, rejects non-string activity dates, floors fractional counters, and resets session promotions on import', () => {
+      const cleaned = validateImportedState({
+        xp: 120.8,
+        level: 2.7,
+        totalExercises: 0,
+        correctAnswers: 0,
+        incorrectAnswers: 0,
+        tenseStats: {
+          present_simple: { correct: 3, total: 10 },
+        },
+        activityLog: [
+          { date: 12345, xp: 10 },
+          { date: [2026], xp: 15 },
+          { date: '2026-11-20T10:00:00.000Z', xp: 20 },
+        ],
+      });
+
+      expect(cleaned.xp).toBe(120);
+      expect(cleaned.level).toBe(2);
+      expect(cleaned.correctAnswers).toBe(3);
+      expect(cleaned.incorrectAnswers).toBe(7);
+      expect(cleaned.totalExercises).toBe(10);
+      expect(cleaned.activityLog).toEqual([{ date: '2026-11-20T10:00:00.000Z', xp: 20 }]);
+
+      // Multi-tab merge must also preserve combined tenseStats errors across disjoint tenses
+      const merged = mergeStates(
+        {
+          ...defaultState,
+          totalExercises: 5,
+          incorrectAnswers: 5,
+          tenseStats: { present_simple: { correct: 0, total: 5 } },
+        },
+        {
+          ...defaultState,
+          totalExercises: 5,
+          incorrectAnswers: 5,
+          tenseStats: { past_simple: { correct: 0, total: 5 } },
+        },
+      );
+      expect(merged.incorrectAnswers).toBe(10);
+      expect(merged.totalExercises).toBe(10);
+
+      // Importing a backup resets sessionPromotedTenses so newly imported SRS state can advance
+      State.reset();
+      State.recordAnswer('present_simple', true);
+      expect(State.sessionPromotedTenses.has('present_simple')).toBe(true);
+      const origReader = globalThis.FileReader;
+      document.body.innerHTML = '<div id="toastContainer"></div>';
+      try {
+        globalThis.FileReader = class MockReader {
+          readAsText() {
+            this.onload?.({
+              target: {
+                result: JSON.stringify({
+                  version: 1,
+                  data: { xp: 10, settings: { theme: 'light' } },
+                }),
+              },
+            });
+          }
+        };
+        handleImportFile({ size: 64 });
+        expect(State.sessionPromotedTenses.size).toBe(0);
+      } finally {
+        globalThis.FileReader = origReader;
+      }
     });
   });
 });

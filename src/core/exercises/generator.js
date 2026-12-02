@@ -1,5 +1,6 @@
 import { APP_DATA } from '../../data/index.js';
 import {
+  getAllIrregularForms,
   getIrregularForms,
   getRegularPast,
   getPresentSimpleForm,
@@ -8,6 +9,7 @@ import {
   getAuxiliary,
 } from './conjugation.js';
 import { shuffle } from './shuffle.js';
+import { answerMatches } from './validation.js';
 
 const NON_3RD_SING_SUBJECTS = new Set([
   'I',
@@ -66,16 +68,47 @@ function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function pickTemplate(templates, usedSentences) {
+const PARTICIPLE_TENSES = new Set([
+  'present_perfect',
+  'past_perfect',
+  'future_perfect',
+  'conditional_3',
+  'mixed_conditional',
+]);
+
+function expandDualParticipleAnswers(answers, tenseId, verb) {
+  const result = new Set(answers.filter(Boolean));
+  if (!PARTICIPLE_TENSES.has(tenseId)) {
+    return Array.from(result);
+  }
+  const allPP = getAllIrregularForms(APP_DATA.verbsByBase, verb).pp;
+  if (allPP.length <= 1) {
+    return Array.from(result);
+  }
+  const primary = allPP[0];
+  const primaryRegex = new RegExp(`\\b${escapeRegex(primary)}\\b`, 'g');
+  for (const base of Array.from(result)) {
+    for (const alt of allPP.slice(1)) {
+      const variant = base.replace(primaryRegex, alt);
+      if (variant !== base) {
+        result.add(variant);
+      }
+    }
+  }
+  return Array.from(result);
+}
+
+function pickTemplate(templates, usedSentences, formatSentence = null) {
   if (!Array.isArray(templates) || templates.length === 0) return null;
   if (usedSentences && usedSentences.size > 0) {
     const unused = templates.filter((tpl) => {
-      const key = tpl.sentence || tpl.wrong || tpl.fr || '';
+      const key = formatSentence ? formatSentence(tpl) : tpl.sentence || tpl.wrong || tpl.fr || '';
       return !usedSentences.has(key);
     });
     if (unused.length > 0) {
       return unused[Math.floor(Math.random() * unused.length)];
     }
+    return null;
   }
   return templates[Math.floor(Math.random() * templates.length)];
 }
@@ -85,7 +118,15 @@ export function buildFillAcceptedAnswers(sentence, answer) {
   const accepted = new Set();
   const cleanSentence = String(sentence).replace(/\s*\([^)]*\)/g, '');
   const blanks = (cleanSentence.match(/___/g) || []).length;
-  const answerParts = String(answer).trim().split(/\s+/);
+  const rawAnswer = String(answer).trim();
+  const slashParts = rawAnswer.includes('/')
+    ? rawAnswer
+        .split('/')
+        .map((p) => p.trim())
+        .filter(Boolean)
+    : null;
+  const answerParts =
+    blanks > 1 && slashParts && slashParts.length >= blanks ? slashParts : rawAnswer.split(/\s+/);
 
   if (blanks === 1) {
     const full = cleanSentence.replace('___', answer).replace(/\s+/g, ' ').trim();
@@ -260,9 +301,14 @@ function buildIncorrectSentenceForTense(tenseId, subj, verb, is3rdSing) {
     wrongPresent = is3rdSing ? verb : getPresentSimpleForm(verb, true, subj);
   }
 
+  const allForms = getAllIrregularForms(APP_DATA.verbsByBase, verb);
+  const validPastParticiples = new Set(allForms.pp);
   const wrongPastSimple = verb === pastForm ? getRegularPast(verb) : verb;
-  const wrongPastPerfectParticiple =
-    pastForm !== pp ? pastForm : verb !== pp ? verb : getIngForm(verb);
+  const wrongPastPerfectParticiple = !validPastParticiples.has(pastForm)
+    ? pastForm
+    : !validPastParticiples.has(verb)
+      ? verb
+      : getIngForm(verb);
   const wrongCond1If = pastForm !== present ? pastForm : `will ${verb}`;
   const wrongCond2If = present !== cond2Past ? present : `would ${verb}`;
 
@@ -275,10 +321,10 @@ function buildIncorrectSentenceForTense(tenseId, subj, verb, is3rdSing) {
     past_continuous: `${subj} ${pastForm} when I arrived.`,
     past_perfect: `${subj} had ${wrongPastPerfectParticiple} before I arrived.`,
     past_perfect_continuous: `${subj} had ${ing} for two hours before I arrived.`,
-    future_will: `${subj} ${verb} tomorrow.`,
+    future_will: `${subj} will to ${verb} tomorrow.`,
     future_going_to: `${subj} will going to ${verb} next week.`,
     future_continuous: `${subj} will ${ing} tomorrow evening.`,
-    future_perfect: `${subj} will ${pp} by tomorrow.`,
+    future_perfect: `${subj} will have ${wrongPastPerfectParticiple} by tomorrow.`,
     future_perfect_continuous: `${subj} will have ${ing} for two hours by then.`,
     conditional_0: `If ${subj} ${wrongPresent}, ${subj} ${present}.`,
     conditional_1: `If ${subj} ${wrongCond1If}, ${subj} will ${verb}.`,
@@ -305,17 +351,19 @@ export function generateQCM(tense, subj, verb, is3rdSing, _difficulty, usedSente
   ) {
     const templates = APP_DATA.exerciseTemplates[tense.id].qcm;
     const tpl = pickTemplate(templates, usedSentences);
-    const originalAnswer = tpl.options[tpl.correct];
-    const shuf = shuffle(tpl.options);
-    return {
-      type: 'qcm',
-      sentence: tpl.sentence,
-      options: shuf,
-      correct: shuf.indexOf(originalAnswer),
-      explanation: tpl.explanation,
-      tenseId: tense.id,
-      hint: `Temps : ${tense.nameFR}`,
-    };
+    if (tpl) {
+      const originalAnswer = tpl.options[tpl.correct];
+      const shuf = shuffle(tpl.options);
+      return {
+        type: 'qcm',
+        sentence: tpl.sentence,
+        options: shuf,
+        correct: shuf.indexOf(originalAnswer),
+        explanation: tpl.explanation,
+        tenseId: tense.id,
+        hint: `Temps : ${tense.nameFR}`,
+      };
+    }
   }
 
   // DYNAMIC GENERATION (Fallback)
@@ -391,6 +439,29 @@ export function generateQCM(tense, subj, verb, is3rdSing, _difficulty, usedSente
   }
 
   // Generate distractors (O(1) lookup via verbsByBase)
+  const validAnswers = [correctAnswer];
+  const allIrregForms = getAllIrregularForms(APP_DATA.verbsByBase, verb);
+  if (verb !== 'be' && (tense.id === 'past_simple' || tense.id === 'conditional_2')) {
+    for (const p of allIrregForms.past) {
+      if (!validAnswers.includes(p)) validAnswers.push(p);
+    }
+  } else if (tense.id === 'conditional_3' || tense.id === 'mixed_conditional') {
+    for (const p of allIrregForms.pp) {
+      if (!validAnswers.includes(p)) validAnswers.push(p);
+    }
+  } else if (
+    tense.id === 'present_perfect' ||
+    tense.id === 'past_perfect' ||
+    tense.id === 'future_perfect'
+  ) {
+    for (const p of allIrregForms.pp) {
+      const form = `${aux} ${p}`;
+      if (!validAnswers.includes(form)) validAnswers.push(form);
+    }
+  }
+  const isValidAnswerVariant = (candidate) =>
+    validAnswers.some((valid) => candidate === valid || answerMatches(candidate, valid));
+
   const distractors = new Set();
   const allForms = new Set();
   const irregularEntry = APP_DATA.verbsByBase[verb];
@@ -414,24 +485,25 @@ export function generateQCM(tense, subj, verb, is3rdSing, _difficulty, usedSente
   allForms.delete('haves');
 
   for (const f of allForms) {
-    if (f !== correctAnswer && !distractors.has(f)) distractors.add(f);
+    if (!isValidAnswerVariant(f) && !distractors.has(f)) distractors.add(f);
     if (distractors.size >= 3) break;
   }
 
   if (tense.id === 'present_simple') {
     if (verb === 'be') {
       ['am', 'is', 'are', 'be', 'was', 'were'].forEach((f) => {
-        if (f !== correctAnswer) distractors.add(f);
+        if (!isValidAnswerVariant(f)) distractors.add(f);
       });
     } else if (verb === 'have') {
       ['have', 'has', 'had', 'having'].forEach((f) => {
-        if (f !== correctAnswer) distractors.add(f);
+        if (!isValidAnswerVariant(f)) distractors.add(f);
       });
     } else {
       if (is3rdSing) {
-        distractors.add(verb);
+        if (!isValidAnswerVariant(verb)) distractors.add(verb);
       } else {
-        distractors.add(getPresentSimpleForm(verb, true, subj));
+        const third = getPresentSimpleForm(verb, true, subj);
+        if (!isValidAnswerVariant(third)) distractors.add(third);
       }
     }
   }
@@ -450,12 +522,26 @@ export function generateQCM(tense, subj, verb, is3rdSing, _difficulty, usedSente
       ? ['is', 'are', 'am', 'was', 'were', 'be']
       : verb === 'have'
         ? ['has', 'have', 'had', 'having']
-        : [getRegularPast(verb), getIngForm(verb), getPresentSimpleForm(verb, true, subj), verb];
+        : [
+            getRegularPast(verb),
+            getIngForm(verb),
+            getPresentSimpleForm(verb, true, subj),
+            verb,
+            `to ${verb}`,
+            `will ${verb}`,
+            `has ${verb}`,
+            `is ${getIngForm(verb)}`,
+          ];
 
   let fi = 0;
   while (options.length < 4 && fi < fillers.length) {
     const filler = fillers[fi];
-    if (filler !== 'bes' && filler !== 'haves' && !options.includes(filler)) {
+    if (
+      filler !== 'bes' &&
+      filler !== 'haves' &&
+      !options.includes(filler) &&
+      !isValidAnswerVariant(filler)
+    ) {
       options.push(filler);
     }
     fi++;
@@ -485,18 +571,22 @@ export function generateFill(tense, subj, verb, is3rdSing, usedSentences = null)
   ) {
     const templates = APP_DATA.exerciseTemplates[tense.id].fill;
     const tpl = pickTemplate(templates, usedSentences);
-    return {
-      type: 'fill',
-      sentence: tpl.sentence,
-      answer: tpl.answer,
-      acceptedAnswers: buildFillAcceptedAnswers(tpl.sentence, tpl.answer),
-      tenseId: tense.id,
-      explanation: `${tpl.explanation} (${tense.nameFR})`,
-    };
+    if (tpl) {
+      return {
+        type: 'fill',
+        sentence: tpl.sentence,
+        answer: tpl.answer,
+        acceptedAnswers: buildFillAcceptedAnswers(tpl.sentence, tpl.answer),
+        tenseId: tense.id,
+        explanation: `${tpl.explanation} (${tense.nameFR})`,
+      };
+    }
   }
 
   // DYNAMIC GENERATION (Fallback)
   let fullSentence, answer;
+  const altAnswers = [];
+  const allIrreg = getAllIrregularForms(APP_DATA.verbsByBase, verb);
 
   if (tense.id === 'present_simple') {
     fullSentence = `${subj} ___ (${verb}) every morning.`;
@@ -510,11 +600,15 @@ export function generateFill(tense, subj, verb, is3rdSing, usedSentences = null)
     const actualPast = verb === 'be' ? (subj === 'I' || is3rdSing ? 'was' : 'were') : pastForm;
     fullSentence = `${subj} ___ (${verb}) last week.`;
     answer = actualPast;
+    if (verb !== 'be') {
+      altAnswers.push(...allIrreg.past.slice(1));
+    }
   } else if (tense.id === 'present_perfect') {
     const { pp: ppForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
     const hasAux = is3rdSing ? 'has' : 'have';
     fullSentence = `${subj} ___ (${verb}) already.`;
     answer = `${hasAux} ${ppForm}`;
+    altAnswers.push(...allIrreg.pp.slice(1).map((p) => `${hasAux} ${p}`));
   } else if (tense.id === 'future_will') {
     fullSentence = `${subj} ___ (${verb}) tomorrow.`;
     answer = `will ${verb}`;
@@ -534,6 +628,7 @@ export function generateFill(tense, subj, verb, is3rdSing, usedSentences = null)
     const { pp: ppForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
     fullSentence = `${subj} ___ (${verb}) before I arrived.`;
     answer = `had ${ppForm}`;
+    altAnswers.push(...allIrreg.pp.slice(1).map((p) => `had ${p}`));
   } else if (tense.id === 'past_perfect_continuous') {
     fullSentence = `${subj} ___ (${verb}) for two hours before I arrived.`;
     answer = `had been ${getIngForm(verb)}`;
@@ -544,42 +639,57 @@ export function generateFill(tense, subj, verb, is3rdSing, usedSentences = null)
     const { pp: ppForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
     fullSentence = `${subj} ___ (${verb}) by tomorrow.`;
     answer = `will have ${ppForm}`;
+    altAnswers.push(...allIrreg.pp.slice(1).map((p) => `will have ${p}`));
   } else if (tense.id === 'future_perfect_continuous') {
     fullSentence = `${subj} ___ (${verb}) for two hours by then.`;
     answer = `will have been ${getIngForm(verb)}`;
   } else if (tense.id === 'conditional_0') {
     const present = getPresentSimpleForm(verb, is3rdSing, subj);
-    fullSentence = `If ${subj} ___, ${subj} ${present}.`;
+    fullSentence = `If ${subj} ___ (${verb}), ${subj} ${present}.`;
     answer = present;
   } else if (tense.id === 'conditional_1') {
     const present = getPresentSimpleForm(verb, is3rdSing, subj);
-    fullSentence = `If ${subj} ___, ${subj} will ${verb}.`;
+    fullSentence = `If ${subj} ___ (${verb}), ${subj} will ${verb}.`;
     answer = present;
   } else if (tense.id === 'conditional_2') {
     const { past: pastForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
     const actualPast = verb === 'be' ? 'were' : pastForm;
-    fullSentence = `If ${subj} ___, ${subj} would ${verb}.`;
+    fullSentence = `If ${subj} ___ (${verb}), ${subj} would ${verb}.`;
     answer = actualPast;
+    if (verb !== 'be') {
+      altAnswers.push(...allIrreg.past.slice(1));
+    }
   } else if (tense.id === 'conditional_3') {
     const { pp: ppForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
-    fullSentence = `If ${subj} had ___, ${subj} would have ${ppForm}.`;
+    fullSentence = `If ${subj} had ___ (${verb}), ${subj} would have ${ppForm}.`;
     answer = ppForm;
+    altAnswers.push(...allIrreg.pp.slice(1));
   } else if (tense.id === 'mixed_conditional') {
     const { pp: ppForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
-    fullSentence = `If ${subj} had ___, ${subj} would ${verb}.`;
+    fullSentence = `If ${subj} had ___ (${verb}), ${subj} would ${verb}.`;
     answer = ppForm;
+    altAnswers.push(...allIrreg.pp.slice(1));
   } else {
     const { pp: ppForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
     const hasAux = is3rdSing ? 'has' : 'have';
     fullSentence = `${subj} ___ (${verb}) recently.`;
     answer = `${hasAux} ${ppForm}`;
+    altAnswers.push(...allIrreg.pp.slice(1).map((p) => `${hasAux} ${p}`));
+  }
+
+  const acceptedSet = new Set(buildFillAcceptedAnswers(fullSentence, answer));
+  for (const alt of altAnswers) {
+    acceptedSet.add(alt);
+    for (const expanded of buildFillAcceptedAnswers(fullSentence, alt)) {
+      acceptedSet.add(expanded);
+    }
   }
 
   return {
     type: 'fill',
     sentence: fullSentence,
     answer: answer,
-    acceptedAnswers: buildFillAcceptedAnswers(fullSentence, answer),
+    acceptedAnswers: Array.from(acceptedSet),
     tenseId: tense.id,
     explanation: `La réponse est "${answer}". ${tense.nameFR} : ${tense.structure}`,
   };
@@ -742,7 +852,7 @@ export function generateTransform(tense, subj, verb, is3rdSing) {
     type: 'transform',
     sentence: `Phrase affirmative : "${affirmative}"\n${chosen.dir}`,
     answer: chosen.answer,
-    acceptedAnswers: [chosen.answer, chosen.alt].filter(Boolean),
+    acceptedAnswers: expandDualParticipleAnswers([chosen.answer, chosen.alt], tense.id, verb),
     tenseId: tense.id,
     explanation: `La forme ${chosen.dir.includes('négative') ? 'négative' : 'interrogative'} est : "${chosen.answer}"`,
   };
@@ -755,15 +865,18 @@ export function generateCorrection(tense, subj, verb, is3rdSing, usedSentences =
     Math.random() < 0.7
   ) {
     const templates = APP_DATA.exerciseTemplates[tense.id].correction;
-    const tpl = pickTemplate(templates, usedSentences);
-    return {
-      type: 'correction',
-      sentence: `Trouvez l'erreur et corrigez-la :\n"${tpl.wrong}"`,
-      answer: tpl.answer,
-      acceptedAnswers: tpl.acceptedAnswers || [],
-      tenseId: tense.id,
-      explanation: `${tpl.explanation} (${tense.nameFR} : "${tpl.answer}")`,
-    };
+    const formatCorrection = (item) => `Trouvez l'erreur et corrigez-la :\n"${item.wrong}"`;
+    const tpl = pickTemplate(templates, usedSentences, formatCorrection);
+    if (tpl) {
+      return {
+        type: 'correction',
+        sentence: formatCorrection(tpl),
+        answer: tpl.answer,
+        acceptedAnswers: tpl.acceptedAnswers || [],
+        tenseId: tense.id,
+        explanation: `${tpl.explanation} (${tense.nameFR} : "${tpl.answer}")`,
+      };
+    }
   }
 
   const correctSentence = buildSentenceForTense(tense.id, subj, verb, is3rdSing);
@@ -774,7 +887,7 @@ export function generateCorrection(tense, subj, verb, is3rdSing, usedSentences =
     type: 'correction',
     sentence: `Trouvez l'erreur et corrigez-la :\n"${incorrectSentence}"`,
     answer: correctSentence,
-    acceptedAnswers: [correctSentence, ...coreClauses],
+    acceptedAnswers: expandDualParticipleAnswers([correctSentence, ...coreClauses], tense.id, verb),
     tenseId: tense.id,
     explanation: `La phrase correcte au ${tense.nameFR} est : "${correctSentence}"`,
   };
@@ -787,15 +900,19 @@ export function generateTranslation(tense, subj, verb, is3rdSing, usedSentences 
     Math.random() < 0.7
   ) {
     const templates = APP_DATA.exerciseTemplates[tense.id].translation;
-    const tpl = pickTemplate(templates, usedSentences);
-    return {
-      type: 'translation',
-      sentence: `Traduisez en anglais en utilisant le temps ${tense.nameFR} :\n« ${tpl.fr} » (${tpl.hint})`,
-      answer: tpl.answer,
-      acceptedAnswers: tpl.acceptedAnswers || [],
-      tenseId: tense.id,
-      explanation: `${tpl.explanation} (${tense.nameFR})`,
-    };
+    const formatTranslation = (item) =>
+      `Traduisez en anglais en utilisant le temps ${tense.nameFR} :\n« ${item.fr} » (${item.hint})`;
+    const tpl = pickTemplate(templates, usedSentences, formatTranslation);
+    if (tpl) {
+      return {
+        type: 'translation',
+        sentence: formatTranslation(tpl),
+        answer: tpl.answer,
+        acceptedAnswers: tpl.acceptedAnswers || [],
+        tenseId: tense.id,
+        explanation: `${tpl.explanation} (${tense.nameFR})`,
+      };
+    }
   }
 
   const answer = buildSentenceForTense(tense.id, subj, verb, is3rdSing);
@@ -805,7 +922,7 @@ export function generateTranslation(tense, subj, verb, is3rdSing, usedSentences 
     type: 'translation',
     sentence: `Traduisez en anglais en utilisant le temps ${tense.nameFR} :\n"${subj} / ${verb}"`,
     answer,
-    acceptedAnswers: [answer, ...coreClauses],
+    acceptedAnswers: expandDualParticipleAnswers([answer, ...coreClauses], tense.id, verb),
     tenseId: tense.id,
     explanation: `La traduction correcte au ${tense.nameFR} est : "${answer}"`,
   };
@@ -818,13 +935,16 @@ export function generateSingleQuestion(
   verbs,
   difficulty,
   usedSentences = null,
+  attemptOffset = 0,
 ) {
   const eligibleVerbs = tense?.id?.includes('continuous')
     ? verbs.filter((v) => !STATIVE_VERBS.has(v))
     : verbs;
   const verbPool = eligibleVerbs.length > 0 ? eligibleVerbs : GENERATOR_REGULAR_VERBS;
-  const subj = subjects[Math.floor(Math.random() * subjects.length)];
-  const verb = verbPool[Math.floor(Math.random() * verbPool.length)];
+  const subjIndex = (Math.floor(Math.random() * subjects.length) + attemptOffset) % subjects.length;
+  const verbIndex = (Math.floor(Math.random() * verbPool.length) + attemptOffset) % verbPool.length;
+  const subj = subjects[subjIndex];
+  const verb = verbPool[verbIndex];
   const is3rdSing = !NON_3RD_SING_SUBJECTS.has(subj);
 
   switch (mode) {
@@ -926,6 +1046,7 @@ export function generateQuestions(
         allVerbs,
         difficulty,
         usedSentences,
+        attempt,
       );
       if (candidate) {
         selectedQuestion = candidate;
