@@ -1,4 +1,5 @@
 import {
+  isKnownLocation,
   navigateTo,
   resolvePageFromLocation,
   syncInitialLocation,
@@ -397,8 +398,9 @@ export function init() {
   }
   updateUI();
   const initialPage = resolvePageFromLocation(window.location);
+  const notFound = !isKnownLocation(window.location);
   syncInitialLocation(initialPage);
-  navigateTo(initialPage, { updateHistory: false });
+  navigateTo(initialPage, { updateHistory: false, notFound });
 
   // Apply saved theme
   setTheme(State.data.settings.theme === 'dark' ? 'dark' : 'light');

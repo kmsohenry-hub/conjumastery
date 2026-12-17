@@ -410,6 +410,25 @@ test('supports clean French URLs, per-view metadata, browser back/forward, and l
   await expect(page).toHaveTitle('143 verbes irréguliers anglais, les 3 formes | ConjuMastery');
 
   await page.goto('/route-inconnue');
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/route-inconnue$/);
   await expect(page.locator('#page-dashboard')).toBeVisible();
+  await expect(page).toHaveTitle('Page introuvable | ConjuMastery');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+  await expect(page.locator('meta[property="og:url"]')).toHaveCount(0);
+
+  await page.locator('.nav-item[data-page="dashboard"]').click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveTitle('ConjuMastery | Conjugaison anglaise, 18 temps et exercices');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index, follow');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://conjumastery.vercel.app/',
+  );
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/route-inconnue$/);
+  await expect(page).toHaveTitle('Page introuvable | ConjuMastery');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
 });

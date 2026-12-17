@@ -39,6 +39,7 @@ import { showToast } from './utils/toast.js';
 import { getOrderedLessons, getPreviousLesson, UNLOCK_THRESHOLD } from '../core/progression.js';
 import {
   DEFAULT_PAGE,
+  NOT_FOUND_META,
   VALID_PAGES,
   getCanonicalUrl,
   getRouteByPage,
@@ -124,17 +125,25 @@ export function resolvePageFromHash(hash) {
   return extractHashPage(hash) ?? DEFAULT_PAGE;
 }
 
+export function isKnownLocation(loc) {
+  return Boolean(getRouteByPath(normalizePathname(loc?.pathname)));
+}
+
 export function resolvePageFromLocation(loc) {
   const pathRoute = getRouteByPath(normalizePathname(loc?.pathname));
-  if (pathRoute && pathRoute.page !== DEFAULT_PAGE) {
+  if (!pathRoute) {
+    return DEFAULT_PAGE;
+  }
+  if (pathRoute.page !== DEFAULT_PAGE) {
     return pathRoute.page;
   }
-  return extractHashPage(loc?.hash) ?? pathRoute?.page ?? DEFAULT_PAGE;
+  return extractHashPage(loc?.hash) ?? pathRoute.page;
 }
 
 export function syncInitialLocation(page) {
   const route = getRouteByPage(page);
   if (!route || typeof window === 'undefined' || !window.location) return;
+  if (!isKnownLocation(window.location)) return;
   const hasLegacyHash = extractHashPage(window.location.hash) !== null;
   if (window.location.pathname === route.path && !hasLegacyHash) return;
   const search = window.location.search || '';
@@ -158,43 +167,61 @@ function setHeadTag(selector, tagName, keyAttr, keyVal, valueAttr, value) {
   if (el) el.setAttribute(valueAttr, value);
 }
 
-function updateDocumentMetadata(route) {
+function removeHeadTag(selector) {
+  document.querySelectorAll(selector).forEach((el) => el.remove());
+}
+
+function applyDocumentMetadata({ title, description, robots, canonicalUrl }) {
   if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
-  const canonicalUrl = getCanonicalUrl(route);
-  const robots = route.indexable ? 'index, follow' : 'noindex, follow';
-  document.title = route.title;
-  setHeadTag(
-    'meta[name="description"]',
-    'meta',
-    'name',
-    'description',
-    'content',
-    route.description,
-  );
+  document.title = title;
+  setHeadTag('meta[name="description"]', 'meta', 'name', 'description', 'content', description);
   setHeadTag('meta[name="robots"]', 'meta', 'name', 'robots', 'content', robots);
-  setHeadTag('link[rel="canonical"]', 'link', 'rel', 'canonical', 'href', canonicalUrl);
-  setHeadTag('meta[property="og:url"]', 'meta', 'property', 'og:url', 'content', canonicalUrl);
-  setHeadTag('meta[property="og:title"]', 'meta', 'property', 'og:title', 'content', route.title);
+  if (canonicalUrl) {
+    setHeadTag('link[rel="canonical"]', 'link', 'rel', 'canonical', 'href', canonicalUrl);
+    setHeadTag('meta[property="og:url"]', 'meta', 'property', 'og:url', 'content', canonicalUrl);
+  } else {
+    removeHeadTag('link[rel="canonical"]');
+    removeHeadTag('meta[property="og:url"]');
+  }
+  setHeadTag('meta[property="og:title"]', 'meta', 'property', 'og:title', 'content', title);
   setHeadTag(
     'meta[property="og:description"]',
     'meta',
     'property',
     'og:description',
     'content',
-    route.description,
+    description,
   );
-  setHeadTag('meta[name="twitter:title"]', 'meta', 'name', 'twitter:title', 'content', route.title);
+  setHeadTag('meta[name="twitter:title"]', 'meta', 'name', 'twitter:title', 'content', title);
   setHeadTag(
     'meta[name="twitter:description"]',
     'meta',
     'name',
     'twitter:description',
     'content',
-    route.description,
+    description,
   );
 }
 
-export function navigateTo(page, { updateHistory = true, moduleIndex } = {}) {
+function updateDocumentMetadata(route) {
+  applyDocumentMetadata({
+    title: route.title,
+    description: route.description,
+    robots: route.indexable ? 'index, follow' : 'noindex, follow',
+    canonicalUrl: getCanonicalUrl(route),
+  });
+}
+
+function updateNotFoundMetadata() {
+  applyDocumentMetadata({
+    title: NOT_FOUND_META.title,
+    description: NOT_FOUND_META.description,
+    robots: NOT_FOUND_META.robots,
+    canonicalUrl: null,
+  });
+}
+
+export function navigateTo(page, { updateHistory = true, moduleIndex, notFound = false } = {}) {
   if (page !== 'test') {
     cancelTest();
   }
@@ -219,7 +246,9 @@ export function navigateTo(page, { updateHistory = true, moduleIndex } = {}) {
 
   const route = getRouteByPage(page);
   document.getElementById('pageTitle').textContent = route?.heading || page;
-  if (route) {
+  if (notFound) {
+    updateNotFoundMetadata();
+  } else if (route) {
     updateDocumentMetadata(route);
   }
 
@@ -286,7 +315,7 @@ export function navigateTo(page, { updateHistory = true, moduleIndex } = {}) {
     setModalOpenState(false);
   }
 
-  if (updateHistory && route && typeof window !== 'undefined' && window.location) {
+  if (updateHistory && !notFound && route && typeof window !== 'undefined' && window.location) {
     const sameLocation = window.location.pathname === route.path && window.location.hash === '';
     if (!sameLocation && typeof window.history?.pushState === 'function') {
       try {
@@ -813,9 +842,13 @@ export function initEventDelegation() {
 
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('popstate', () => {
-      navigateTo(resolvePageFromLocation(window.location), { updateHistory: false });
+      navigateTo(resolvePageFromLocation(window.location), {
+        updateHistory: false,
+        notFound: !isKnownLocation(window.location),
+      });
     });
     window.addEventListener('hashchange', () => {
+      if (!isKnownLocation(window.location)) return;
       const hashPage = extractHashPage(window.location?.hash);
       if (!hashPage) return;
       syncInitialLocation(hashPage);

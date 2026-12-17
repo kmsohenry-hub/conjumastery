@@ -101,6 +101,7 @@ import {
   VALID_PAGES,
   closeModal,
   closeModalDirect,
+  isKnownLocation,
   navigateTo,
   openModal,
   resolvePageFromHash,
@@ -110,7 +111,7 @@ import {
   toggleSidebar,
   toggleTheme,
 } from '../../../src/ui/navigation.js';
-import { getCanonicalUrl, getRouteByPage } from '../../../src/routes.js';
+import { NOT_FOUND_META, getCanonicalUrl, getRouteByPage } from '../../../src/routes.js';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -698,7 +699,19 @@ describe('navigation', () => {
     expect(resolvePageFromLocation({ pathname: '/', hash: '#verbs' })).toBe('verbs');
     expect(resolvePageFromLocation({ pathname: '/', hash: '#unknown' })).toBe('dashboard');
     expect(resolvePageFromLocation({ pathname: '/route-inconnue', hash: '' })).toBe('dashboard');
+    expect(resolvePageFromLocation({ pathname: '/route-inconnue', hash: '#verbs' })).toBe(
+      'dashboard',
+    );
     expect(resolvePageFromLocation(null)).toBe('dashboard');
+
+    expect(isKnownLocation({ pathname: '/' })).toBe(true);
+    expect(isKnownLocation({ pathname: '/index.html' })).toBe(true);
+    expect(isKnownLocation({ pathname: '/lecons/' })).toBe(true);
+    expect(isKnownLocation({ pathname: '/verbes-irreguliers/index.html' })).toBe(true);
+    expect(isKnownLocation(null)).toBe(true);
+    expect(isKnownLocation({ pathname: '/route-inconnue' })).toBe(false);
+    expect(isKnownLocation({ pathname: '/404.html' })).toBe(false);
+    expect(isKnownLocation({ pathname: '/lecons/inconnu' })).toBe(false);
 
     // Legacy hash URL preserves search query via replaceState
     window.history.replaceState(null, '', '/?utm_source=test#verbs');
@@ -718,11 +731,23 @@ describe('navigation', () => {
     syncInitialLocation('verbs');
     expect(replaceSpy).not.toHaveBeenCalled();
 
-    // Unknown path rewrites to / preserving search query and non-route hash
+    // Known non-canonical path normalizes to canonical path preserving search query and non-route hash
+    window.history.replaceState(null, '', '/lecons/?ref=1#section');
+    replaceSpy.mockClear();
+    syncInitialLocation(resolvePageFromLocation(window.location));
+    expect(replaceSpy).toHaveBeenCalledWith({ page: 'lessons' }, '', '/lecons?ref=1#section');
+    expect(window.location.pathname).toBe('/lecons');
+    expect(window.location.search).toBe('?ref=1');
+    expect(window.location.hash).toBe('#section');
+
+    // Unknown path keeps the requested URL unchanged without rewriting to /
     window.history.replaceState(null, '', '/inconnue?ref=1#section');
     replaceSpy.mockClear();
     syncInitialLocation(resolvePageFromLocation(window.location));
-    expect(replaceSpy).toHaveBeenCalledWith({ page: 'dashboard' }, '', '/?ref=1#section');
+    expect(replaceSpy).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe('/inconnue');
+    expect(window.location.search).toBe('?ref=1');
+    expect(window.location.hash).toBe('#section');
     replaceSpy.mockRestore();
 
     // Pre-existing head tags are updated via setAttribute (never duplicated)
@@ -795,6 +820,93 @@ describe('navigation', () => {
     expect(window.location.hash).toBe('');
     expect(document.getElementById('page-settings').classList.contains('active')).toBe(true);
     expect(document.getElementById('pageTitle').textContent).toBe('Paramètres');
+  });
+
+  it('preserves 404 URL and noindex metadata without canonical for unknown paths, and restores route metadata on navigation', () => {
+    document.head.innerHTML = `
+      <meta name="description" content="Accueil" />
+      <meta name="robots" content="index, follow" />
+      <link rel="canonical" href="https://conjumastery.vercel.app/" />
+      <meta property="og:url" content="https://conjumastery.vercel.app/" />
+    `;
+    window.history.replaceState(null, '', '/inconnue?ref=404#details');
+    const replaceSpy = vi.spyOn(window.history, 'replaceState');
+    const pushSpy = vi.spyOn(window.history, 'pushState');
+
+    const initialPage = resolvePageFromLocation(window.location);
+    const notFound = !isKnownLocation(window.location);
+    syncInitialLocation(initialPage);
+    navigateTo(initialPage, { updateHistory: false, notFound });
+
+    expect(replaceSpy).not.toHaveBeenCalled();
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe('/inconnue');
+    expect(window.location.search).toBe('?ref=404');
+    expect(window.location.hash).toBe('#details');
+    expect(document.getElementById('page-dashboard').classList.contains('active')).toBe(true);
+    expect(document.title).toBe(NOT_FOUND_META.title);
+    expect(document.querySelector('meta[name="description"]').getAttribute('content')).toBe(
+      NOT_FOUND_META.description,
+    );
+    expect(document.querySelector('meta[name="robots"]').getAttribute('content')).toBe(
+      NOT_FOUND_META.robots,
+    );
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(document.querySelector('meta[property="og:url"]')).toBeNull();
+    expect(document.querySelector('meta[property="og:title"]').getAttribute('content')).toBe(
+      NOT_FOUND_META.title,
+    );
+    expect(document.querySelector('meta[name="twitter:description"]').getAttribute('content')).toBe(
+      NOT_FOUND_META.description,
+    );
+
+    // hashchange on an unknown path does not rewrite the 404 URL into a known route
+    replaceSpy.mockRestore();
+    window.history.replaceState(null, '', '/inconnue#settings');
+    const hashReplaceSpy = vi.spyOn(window.history, 'replaceState');
+    window.dispatchEvent(new Event('hashchange'));
+    expect(hashReplaceSpy).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe('/inconnue');
+    expect(document.querySelector('meta[name="robots"]').getAttribute('content')).toBe(
+      NOT_FOUND_META.robots,
+    );
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+
+    // Navigating explicitly to dashboard leaves the 404 URL and restores canonical metadata
+    navigateTo('dashboard');
+    const homeRoute = getRouteByPage('dashboard');
+    expect(pushSpy).toHaveBeenCalledWith({ page: 'dashboard' }, '', '/');
+    expect(window.location.pathname).toBe('/');
+    expect(document.title).toBe(homeRoute.title);
+    expect(document.querySelector('meta[name="robots"]').getAttribute('content')).toBe(
+      'index, follow',
+    );
+    expect(document.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(
+      getCanonicalUrl(homeRoute),
+    );
+    expect(document.querySelector('meta[property="og:url"]').getAttribute('content')).toBe(
+      getCanonicalUrl(homeRoute),
+    );
+
+    // Browser back to an unknown path restores 404 metadata and drops canonical/og:url
+    hashReplaceSpy.mockRestore();
+    pushSpy.mockClear();
+    window.history.replaceState(null, '', '/inconnue');
+    window.dispatchEvent(new Event('popstate'));
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe('/inconnue');
+    expect(document.title).toBe(NOT_FOUND_META.title);
+    expect(document.querySelector('meta[name="robots"]').getAttribute('content')).toBe(
+      NOT_FOUND_META.robots,
+    );
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(document.querySelector('meta[property="og:url"]')).toBeNull();
+
+    // Explicit notFound option never pushes history even when updateHistory is left at default true
+    navigateTo('dashboard', { notFound: true });
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe('/inconnue');
+    pushSpy.mockRestore();
   });
 
   it('intercepts plain left clicks on anchor links, ignores modified clicks, and skips Space on links', () => {
