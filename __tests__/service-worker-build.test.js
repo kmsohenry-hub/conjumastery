@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { build } from 'vite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createAppServer } from '../server.js';
+import { INDEXABLE_ROUTES, NOT_FOUND_META, ROUTES, getCanonicalUrl } from '../src/routes.js';
 
 const distDir = resolve(process.cwd(), 'dist');
 
@@ -76,6 +77,14 @@ describe('production service worker & PWA build integrity', () => {
       expect(serviceWorker).toContain(relativePath);
     }
 
+    // Generated route shells, 404.html, sitemap.xml, and og-image.png must NOT be precached
+    expect(serviceWorker).not.toContain('404.html');
+    expect(serviceWorker).not.toContain('sitemap.xml');
+    expect(serviceWorker).not.toContain('og-image.png');
+    for (const route of ROUTES.filter((r) => r.path !== '/')) {
+      expect(serviceWorker).not.toContain(`${route.path.slice(1)}/index.html`);
+    }
+
     // Production server smoke check against the real built dist/ artifacts
     const server = createAppServer({ distDir });
     await new Promise((resolvePromise) => server.listen(0, '127.0.0.1', resolvePromise));
@@ -114,7 +123,61 @@ describe('production service worker & PWA build integrity', () => {
       const servedSitemap = await httpGet(port, '/sitemap.xml');
       expect(servedSitemap.status).toBe(200);
       expect(servedSitemap.headers['content-type']).toBe('application/xml; charset=utf-8');
-      expect(servedSitemap.body.toString('utf8')).toContain('https://conjumastery.vercel.app/');
+      const sitemapXml = servedSitemap.body.toString('utf8');
+      for (const route of INDEXABLE_ROUTES) {
+        expect(sitemapXml).toContain(`<loc>${getCanonicalUrl(route)}</loc>`);
+      }
+      for (const route of ROUTES.filter((r) => !r.indexable)) {
+        expect(sitemapXml).not.toContain(getCanonicalUrl(route));
+      }
+
+      const servedOgImage = await httpGet(port, '/og-image.png');
+      expect(servedOgImage.status).toBe(200);
+      expect(servedOgImage.headers['content-type']).toBe('image/png');
+      expect(servedOgImage.body.length).toBeGreaterThan(1000);
+
+      for (const route of ROUTES) {
+        const res = await httpGet(port, route.path);
+        expect(res.status, `Route ${route.path} should return 200`).toBe(200);
+        expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
+        expect(res.headers['cache-control']).toBe('no-cache');
+        expect(res.headers['content-security-policy']).toContain("script-src 'self'");
+        const body = res.body.toString('utf8');
+        expect(body).toContain(`<title>${route.title}</title>`);
+        expect(body).toContain(`content="${route.description}"`);
+        expect(body).toContain(
+          `<meta name="robots" content="${route.indexable ? 'index, follow' : 'noindex, follow'}" />`,
+        );
+        expect(body).toContain(`<link rel="canonical" href="${getCanonicalUrl(route)}" />`);
+        expect(body).toContain(`<meta property="og:url" content="${getCanonicalUrl(route)}" />`);
+        expect(body).toContain(`<meta property="og:title" content="${route.title}" />`);
+        expect(body).toContain('<meta property="og:site_name" content="ConjuMastery" />');
+        expect(body).toContain(`<h1 class="header-title" id="pageTitle">${route.heading}</h1>`);
+        expect(body).toContain(`<div class="page active" id="page-${route.page}">`);
+        if (route.path !== '/') {
+          expect(body).toContain('<div class="page" id="page-dashboard">');
+          expect(body).toMatch(
+            new RegExp(
+              `<a[^>]*class="nav-item active"[^>]*data-page="${route.page}"[^>]*aria-current="page"`,
+            ),
+          );
+          expect(body).toMatch(/<a[^>]*class="nav-item"[^>]*data-page="dashboard"/);
+        }
+        expect(body).toMatch(/\/assets\/main-[^"']+\.js/);
+        expect(body).not.toContain('./assets/');
+        if (route.path === '/') {
+          expect(body).toContain('"@type": "FAQPage"');
+        } else {
+          expect(body).not.toContain('"@type": "FAQPage"');
+        }
+        expect(body).toContain('"@type": "WebApplication"');
+      }
+
+      const notFoundHtml = readFileSync(resolve(distDir, '404.html'), 'utf8');
+      expect(notFoundHtml).toContain(`<title>${NOT_FOUND_META.title}</title>`);
+      expect(notFoundHtml).toContain(`<meta name="robots" content="${NOT_FOUND_META.robots}" />`);
+      expect(notFoundHtml).not.toContain('rel="canonical"');
+      expect(notFoundHtml).not.toContain('"@type": "FAQPage"');
 
       const servedNetlifySitemap = await httpGet(port, '/sitemap-netlify.xml');
       expect(servedNetlifySitemap.status).toBe(200);

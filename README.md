@@ -108,12 +108,12 @@ conjumastery/
 ├── sw.js                       # Service Worker PWA avec cache hashé et pré-cache généré au build
 ├── public/
 │   ├── manifest.webmanifest    # Métadonnées d'installation PWA copiées à la racine de dist/
+│   ├── og-image.png            # Image de partage Open Graph / Twitter (1200×630)
 │   ├── robots.txt              # Directives d'indexation copiées à la racine de dist/
-│   ├── sitemap.xml             # Sitemap canonique Vercel copié à la racine de dist/
-│   ├── sitemap-netlify.xml     # Sitemap miroir Netlify copié à la racine de dist/
+│   ├── sitemap-netlify.xml     # Ancien sitemap miroir Netlify (conservé tant que présent dans Search Console)
 │   └── icons/                  # Icônes PWA (192×192, 512×512)
-├── vercel.json                 # Build Vite → dist/ et en-têtes sécurité/cache Vercel
-├── netlify.toml                # Build Vite (Node 24) → dist/ et en-têtes sécurité/cache Netlify
+├── vercel.json                 # Build Vite → dist/, rewrites explicites et en-têtes sécurité/cache Vercel
+├── netlify.toml                # Build Vite (Node 24) → dist/, rewrites internes 200 et en-têtes sécurité/cache Netlify
 ├── server.js                   # Serveur HTTP de production (dist/ + middleware /api/github)
 ├── server/
 │   ├── githubMiddleware.js     # Routeur /api/github/* avec restriction loopback stricte
@@ -121,6 +121,7 @@ conjumastery/
 ├── scripts/
 │   └── performance-budget.mjs  # Contrôle automatisé des poids HTML / CSS / JS dans dist/
 ├── src/
+│   ├── routes.js               # Source de vérité des routes, titres, descriptions, indexabilité et sitemap
 │   ├── pwa.js                  # Enregistrement SW, bannière hors-ligne, notification de mise à jour
 │   ├── data/                   # 10 modules de contenu + façade APP_DATA avec index O(1)
 │   ├── core/

@@ -2,6 +2,234 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { createGitHubMiddleware } from './server/githubMiddleware.js';
+import {
+  DEFAULT_PAGE,
+  NOT_FOUND_META,
+  ROUTES,
+  generateSitemapXml,
+  getCanonicalUrl,
+} from './src/routes.js';
+
+function escapeAttr(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+
+function escapeText(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function replaceRequired(html, pattern, replacement, label) {
+  if (!pattern.test(html)) {
+    throw new Error(`[seo-routes] Missing expected HTML marker for ${label}`);
+  }
+  return html.replace(pattern, () => replacement);
+}
+
+function stripFaqJsonLd(html) {
+  return html.replace(
+    /[ \t]*<script\s+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>\r?\n?/g,
+    (block, body) => (/"@type"\s*:\s*"FAQPage"/.test(body) ? '' : block),
+  );
+}
+
+function applyHeadMeta(html, { title, description, robots, canonicalUrl }) {
+  let out = html;
+  out = replaceRequired(
+    out,
+    /<title>[\s\S]*?<\/title>/,
+    `<title>${escapeText(title)}</title>`,
+    'title',
+  );
+  out = replaceRequired(
+    out,
+    /<meta\b[^>]*\bname="description"[^>]*>/,
+    `<meta name="description" content="${escapeAttr(description)}" />`,
+    'meta[name="description"]',
+  );
+  out = replaceRequired(
+    out,
+    /<meta\b[^>]*\bname="robots"[^>]*>/,
+    `<meta name="robots" content="${escapeAttr(robots)}" />`,
+    'meta[name="robots"]',
+  );
+  if (canonicalUrl) {
+    out = replaceRequired(
+      out,
+      /<link\b[^>]*\brel="canonical"[^>]*>/,
+      `<link rel="canonical" href="${escapeAttr(canonicalUrl)}" />`,
+      'link[rel="canonical"]',
+    );
+    out = replaceRequired(
+      out,
+      /<meta\b[^>]*\bproperty="og:url"[^>]*>/,
+      `<meta property="og:url" content="${escapeAttr(canonicalUrl)}" />`,
+      'meta[property="og:url"]',
+    );
+  } else {
+    out = out.replace(/[ \t]*<link\b[^>]*\brel="canonical"[^>]*>\r?\n?/, '');
+    out = out.replace(/[ \t]*<meta\b[^>]*\bproperty="og:url"[^>]*>\r?\n?/, '');
+  }
+  out = replaceRequired(
+    out,
+    /<meta\b[^>]*\bproperty="og:title"[^>]*>/,
+    `<meta property="og:title" content="${escapeAttr(title)}" />`,
+    'meta[property="og:title"]',
+  );
+  out = replaceRequired(
+    out,
+    /<meta\b[^>]*\bproperty="og:description"[^>]*>/,
+    `<meta property="og:description" content="${escapeAttr(description)}" />`,
+    'meta[property="og:description"]',
+  );
+  out = replaceRequired(
+    out,
+    /<meta\b[^>]*\bname="twitter:title"[^>]*>/,
+    `<meta name="twitter:title" content="${escapeAttr(title)}" />`,
+    'meta[name="twitter:title"]',
+  );
+  out = replaceRequired(
+    out,
+    /<meta\b[^>]*\bname="twitter:description"[^>]*>/,
+    `<meta name="twitter:description" content="${escapeAttr(description)}" />`,
+    'meta[name="twitter:description"]',
+  );
+  return out;
+}
+
+export function renderRouteHtml(baseHtml, route) {
+  let out = applyHeadMeta(baseHtml, {
+    title: route.title,
+    description: route.description,
+    robots: route.indexable ? 'index, follow' : 'noindex, follow',
+    canonicalUrl: getCanonicalUrl(route),
+  });
+
+  if (route.page === DEFAULT_PAGE) {
+    return out;
+  }
+
+  out = stripFaqJsonLd(out);
+
+  const defaultNavPattern = new RegExp(
+    `<a\\b[^>]*\\bclass="nav-item active"[^>]*\\bdata-page="${DEFAULT_PAGE}"[^>]*>`,
+  );
+  if (!defaultNavPattern.test(out)) {
+    throw new Error(`[seo-routes] Missing active default nav item for ${DEFAULT_PAGE}`);
+  }
+  out = out.replace(defaultNavPattern, (tag) =>
+    tag
+      .replace('class="nav-item active"', 'class="nav-item"')
+      .replace(/\s+aria-current="page"/, ''),
+  );
+
+  const targetNavPattern = new RegExp(
+    `<a\\b[^>]*\\bclass="nav-item"[^>]*\\bdata-page="${route.page}"[^>]*>`,
+  );
+  if (!targetNavPattern.test(out)) {
+    throw new Error(`[seo-routes] Missing nav item for ${route.page}`);
+  }
+  out = out.replace(targetNavPattern, (tag) =>
+    tag
+      .replace('class="nav-item"', 'class="nav-item active"')
+      .replace(/\s*>$/, ' aria-current="page">'),
+  );
+
+  out = replaceRequired(
+    out,
+    /<h1\s+class="header-title"\s+id="pageTitle">[\s\S]*?<\/h1>/,
+    `<h1 class="header-title" id="pageTitle">${escapeText(route.heading)}</h1>`,
+    'h1#pageTitle',
+  );
+  out = replaceRequired(
+    out,
+    new RegExp(`<div\\s+class="page active"\\s+id="page-${DEFAULT_PAGE}">`),
+    `<div class="page" id="page-${DEFAULT_PAGE}">`,
+    `#page-${DEFAULT_PAGE}`,
+  );
+  out = replaceRequired(
+    out,
+    new RegExp(`<div\\s+class="page"\\s+id="page-${route.page}">`),
+    `<div class="page active" id="page-${route.page}">`,
+    `#page-${route.page}`,
+  );
+
+  return out;
+}
+
+export function renderNotFoundHtml(baseHtml) {
+  const out = applyHeadMeta(baseHtml, {
+    title: NOT_FOUND_META.title,
+    description: NOT_FOUND_META.description,
+    robots: NOT_FOUND_META.robots,
+    canonicalUrl: null,
+  });
+  return stripFaqJsonLd(out);
+}
+
+function createSitemapMiddleware() {
+  return (req, res, next) => {
+    const pathname = (req.url || '/').split('?')[0];
+    if (pathname !== '/sitemap.xml' || (req.method !== 'GET' && req.method !== 'HEAD')) {
+      next();
+      return;
+    }
+    const xml = generateSitemapXml();
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.end(req.method === 'HEAD' ? undefined : xml);
+  };
+}
+
+export function createSeoRoutesPlugin() {
+  const sitemapMiddleware = createSitemapMiddleware();
+  return {
+    name: 'seo-static-routes',
+    enforce: 'post',
+    configureServer(server) {
+      server.middlewares.use(sitemapMiddleware);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(sitemapMiddleware);
+    },
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const indexAsset = bundle['index.html'];
+        if (indexAsset?.type !== 'asset' || typeof indexAsset.source !== 'string') {
+          throw new Error('[seo-routes] Expected emitted index.html asset in bundle');
+        }
+        const baseHtml = indexAsset.source;
+        for (const route of ROUTES) {
+          if (route.path === '/') {
+            indexAsset.source = renderRouteHtml(baseHtml, route);
+            continue;
+          }
+          const slug = route.path.slice(1);
+          this.emitFile({
+            type: 'asset',
+            fileName: `${slug}/index.html`,
+            source: renderRouteHtml(baseHtml, route),
+          });
+        }
+        this.emitFile({
+          type: 'asset',
+          fileName: '404.html',
+          source: renderNotFoundHtml(baseHtml),
+        });
+        this.emitFile({
+          type: 'asset',
+          fileName: 'sitemap.xml',
+          source: generateSitemapXml(),
+        });
+      },
+    },
+  };
+}
 
 export function createGitHubApiPlugin() {
   const middleware = createGitHubMiddleware();
@@ -23,7 +251,14 @@ export function createServiceWorkerPlugin() {
     name: 'service-worker-build',
     generateBundle(_options, bundle) {
       const emittedFiles = Object.keys(bundle)
-        .filter((fileName) => fileName !== 'sw.js' && !fileName.endsWith('.map'))
+        .filter(
+          (fileName) =>
+            fileName !== 'sw.js' &&
+            fileName !== 'sitemap.xml' &&
+            fileName !== '404.html' &&
+            !fileName.endsWith('.map') &&
+            !(fileName.endsWith('.html') && fileName !== 'index.html'),
+        )
         .sort();
       const staticPublicFiles = publicPwaAssets.filter((relPath) =>
         existsSync(new URL(`./public/${relPath}`, import.meta.url)),
@@ -63,7 +298,7 @@ export function createServiceWorkerPlugin() {
 }
 
 export default defineConfig({
-  plugins: [createServiceWorkerPlugin(), createGitHubApiPlugin()],
+  plugins: [createServiceWorkerPlugin(), createSeoRoutesPlugin(), createGitHubApiPlugin()],
   root: '.',
   base: '/',
   build: {
