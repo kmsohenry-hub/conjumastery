@@ -223,4 +223,70 @@ describe('service worker fetch isolation', () => {
     await Promise.resolve();
     expect(quotaPut).toHaveBeenCalledOnce();
   });
+
+  it('caches navigation responses per request and falls back offline to the cached route then /index.html', async () => {
+    const source = readFileSync(resolve(process.cwd(), 'sw.js'), 'utf8').replace(
+      '/* __PRECACHE_MANIFEST__ */ []',
+      '[]',
+    );
+    const stored = new Map();
+    const put = vi.fn((key, value) => {
+      const k = typeof key === 'string' ? key : key.url;
+      stored.set(k, value);
+      return Promise.resolve();
+    });
+    const indexShell = { status: 200, html: 'home-shell' };
+    stored.set('/index.html', indexShell);
+    const caches = {
+      keys: vi.fn().mockResolvedValue([]),
+      delete: vi.fn().mockResolvedValue(true),
+      open: vi.fn().mockResolvedValue({ put }),
+      match: vi.fn((key) => {
+        const k = typeof key === 'string' ? key : key.url;
+        return Promise.resolve(stored.get(k));
+      }),
+    };
+
+    const lessonsClone = { status: 200, html: 'lessons-shell' };
+    const lessonsResponse = {
+      status: 200,
+      type: 'basic',
+      headers: { get: () => 'no-cache' },
+      clone: vi.fn().mockReturnValue(lessonsClone),
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(lessonsResponse)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'));
+
+    const listeners = {};
+    const selfObj = {
+      addEventListener: vi.fn((event, handler) => {
+        listeners[event] = handler;
+      }),
+      skipWaiting: vi.fn(),
+      clients: { claim: vi.fn() },
+      location: { origin: 'https://example.test' },
+    };
+    vm.runInNewContext(source, { self: selfObj, caches, URL, fetch: fetchMock });
+
+    const lessonsReq = { method: 'GET', url: 'https://example.test/lecons', mode: 'navigate' };
+    let p1;
+    listeners.fetch({ request: lessonsReq, respondWith: (p) => (p1 = p) });
+    expect(await p1).toBe(lessonsResponse);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(put).toHaveBeenCalledWith(lessonsReq, lessonsClone);
+    expect(stored.get('/index.html')).toBe(indexShell);
+
+    let p2;
+    listeners.fetch({ request: lessonsReq, respondWith: (p) => (p2 = p) });
+    expect(await p2).toBe(lessonsClone);
+
+    const uncachedReq = { method: 'GET', url: 'https://example.test/exercices', mode: 'navigate' };
+    let p3;
+    listeners.fetch({ request: uncachedReq, respondWith: (p) => (p3 = p) });
+    expect(await p3).toBe(indexShell);
+  });
 });

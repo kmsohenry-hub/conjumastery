@@ -34,7 +34,7 @@ export function registerServiceWorker({ reload } = {}) {
 
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js')
+      .register('/sw.js', { scope: '/' })
       .then((registration) => {
         if (registration.waiting) {
           announceUpdate(registration, { reload: reloadPage });

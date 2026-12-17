@@ -54,7 +54,7 @@ describe('SEO crawlability and indexing assets', () => {
     );
     expect(html).toContain('"@type": "WebApplication"');
     expect(html).toContain('"@type": "FAQPage"');
-    expect(html).toContain('<link rel="apple-touch-icon" href="icons/icon-192.png" />');
+    expect(html).toContain('<link rel="apple-touch-icon" href="/icons/icon-192.png" />');
     expect(html).toContain('name="description"');
     expect(html).toContain('content="Ao0PW3Z1nU193rP3f1bMfoqTUAtOh81CKwCtv2AyCq4"');
     expect(html).toContain('content="a96gsFhr3t7HvbMZRkuJnywY8k_6W0ygjASKOQOMn6I"');

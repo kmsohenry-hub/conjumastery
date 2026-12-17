@@ -65,7 +65,7 @@ export function createServiceWorkerPlugin() {
 export default defineConfig({
   plugins: [createServiceWorkerPlugin(), createGitHubApiPlugin()],
   root: '.',
-  base: './',
+  base: '/',
   build: {
     outDir: 'dist',
     assetsDir: 'assets',

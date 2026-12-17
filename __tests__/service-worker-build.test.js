@@ -54,7 +54,7 @@ describe('production service worker & PWA build integrity', () => {
     }
 
     const indexHtml = readFileSync(resolve(distDir, 'index.html'), 'utf8');
-    expect(indexHtml).toMatch(/href=["'](?:\.\/)?manifest\.webmanifest["']/);
+    expect(indexHtml).toMatch(/href=["']\/manifest\.webmanifest["']/);
 
     const serviceWorker = readFileSync(serviceWorkerPath, 'utf8');
     expect(serviceWorker).toMatch(/const CACHE_NAME = "conjumaster-v2\.0\.0-[0-9a-f]{8}";/);
