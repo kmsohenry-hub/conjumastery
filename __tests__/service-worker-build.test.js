@@ -7,6 +7,7 @@ import { build } from 'vite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createAppServer } from '../server.js';
 import { INDEXABLE_ROUTES, NOT_FOUND_META, ROUTES, getCanonicalUrl } from '../src/routes.js';
+import { stripFaqJsonLd } from '../vite.config.js';
 
 const distDir = resolve(process.cwd(), 'dist');
 
@@ -31,11 +32,10 @@ function httpGet(port, path, headers = {}) {
   });
 }
 
-afterEach(() => {
-  if (existsSync(distDir)) rmSync(distDir, { recursive: true, force: true });
-});
-
 describe('production service worker & PWA build integrity', () => {
+  afterEach(() => {
+    if (existsSync(distDir)) rmSync(distDir, { recursive: true, force: true });
+  });
   it('emits sw.js with build-hashed cache name, root manifest, icons, every runtime asset in precache, and serves cleanly via server.js', async () => {
     await build();
 
@@ -177,6 +177,7 @@ describe('production service worker & PWA build integrity', () => {
       expect(notFoundHtml).toContain(`<title>${NOT_FOUND_META.title}</title>`);
       expect(notFoundHtml).toContain(`<meta name="robots" content="${NOT_FOUND_META.robots}" />`);
       expect(notFoundHtml).not.toContain('rel="canonical"');
+      expect(notFoundHtml).not.toContain('property="og:url"');
       expect(notFoundHtml).not.toContain('"@type": "FAQPage"');
 
       const servedNetlifySitemap = await httpGet(port, '/sitemap-netlify.xml');
@@ -197,4 +198,58 @@ describe('production service worker & PWA build integrity', () => {
       await new Promise((resolvePromise) => server.close(resolvePromise));
     }
   }, 30_000);
+});
+
+describe('stripFaqJsonLd marker validation', () => {
+  const validFaqBlock =
+    '<!-- faq-jsonld:start --><script type="application/ld+json">{"@type":"FAQPage"}</script><!-- faq-jsonld:end -->';
+
+  it('removes a dedicated multi-line FAQ JSON-LD block cleanly (LF and CRLF)', () => {
+    const lf = `<head>\n    <!-- faq-jsonld:start -->\n    <script type="application/ld+json">{"@type":"FAQPage"}</script>\n    <!-- faq-jsonld:end -->\n    <link />\n</head>`;
+    expect(stripFaqJsonLd(lf)).toBe('<head>\n    <link />\n</head>');
+
+    const crlf = `<head>\r\n  ${validFaqBlock}\r\n  <link />\r\n</head>`;
+    expect(stripFaqJsonLd(crlf)).toBe('<head>\r\n  <link />\r\n</head>');
+  });
+
+  it('preserves adjacent markup on the same line instead of deleting the whole line', () => {
+    const inline = `<head>${validFaqBlock}<link rel="icon" /></head>`;
+    expect(stripFaqJsonLd(inline)).toBe('<head><link rel="icon" /></head>');
+
+    const trailingTag = `  ${validFaqBlock}<link />\n`;
+    expect(stripFaqJsonLd(trailingTag)).toBe('  <link />\n');
+  });
+
+  it('throws explicitly on missing, misordered, duplicated, or unexpected marker content', () => {
+    expect(() => stripFaqJsonLd(null)).toThrow(/Expected HTML string/);
+    expect(() => stripFaqJsonLd('<head></head>')).toThrow(/Missing or misordered/);
+    expect(() => stripFaqJsonLd('<!-- faq-jsonld:start -->')).toThrow(/Missing or misordered/);
+    expect(() => stripFaqJsonLd('<!-- faq-jsonld:end --><!-- faq-jsonld:start -->')).toThrow(
+      /Missing or misordered/,
+    );
+    expect(() => stripFaqJsonLd(`<!-- faq-jsonld:start -->${validFaqBlock}`)).toThrow(
+      /Duplicate FAQ JSON-LD start marker/,
+    );
+    expect(() => stripFaqJsonLd(`${validFaqBlock}<!-- faq-jsonld:end -->`)).toThrow(
+      /Duplicate FAQ JSON-LD end marker/,
+    );
+    expect(() =>
+      stripFaqJsonLd('<!-- faq-jsonld:start --><div>nope</div><!-- faq-jsonld:end -->'),
+    ).toThrow(/Unexpected content/);
+    expect(() =>
+      stripFaqJsonLd(
+        '<!-- faq-jsonld:start --><script type="application/ld+json">{bad json}</script><!-- faq-jsonld:end -->',
+      ),
+    ).toThrow(/Invalid FAQ JSON-LD payload/);
+    expect(() =>
+      stripFaqJsonLd(
+        '<!-- faq-jsonld:start --><script type="application/ld+json">{"@type":"WebApplication"}</script><!-- faq-jsonld:end -->',
+      ),
+    ).toThrow(/FAQPage/);
+    expect(() =>
+      stripFaqJsonLd(
+        '<!-- faq-jsonld:start --><script type="application/ld+json">{"@type":"FAQPage","x":"</script>"}</script><!-- faq-jsonld:end -->',
+      ),
+    ).toThrow(/closing script tag/);
+  });
 });

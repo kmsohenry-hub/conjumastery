@@ -31,18 +31,53 @@ function replaceRequired(html, pattern, replacement, label) {
 
 const FAQ_JSONLD_START = '<!-- faq-jsonld:start -->';
 const FAQ_JSONLD_END = '<!-- faq-jsonld:end -->';
+const JSONLD_SCRIPT_OPEN = '<script type="application/ld+json">';
+const JSONLD_SCRIPT_CLOSE = '</script>';
 
-function stripFaqJsonLd(html) {
+export function stripFaqJsonLd(html) {
+  if (typeof html !== 'string') {
+    throw new TypeError('[seo-routes] Expected HTML string when stripping FAQ JSON-LD');
+  }
   const startIdx = html.indexOf(FAQ_JSONLD_START);
   const endIdx = html.indexOf(FAQ_JSONLD_END);
   if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
-    throw new Error('[seo-routes] Missing FAQ JSON-LD markers');
+    throw new Error('[seo-routes] Missing or misordered FAQ JSON-LD markers');
   }
-  const lineStart = html.lastIndexOf('\n', startIdx) + 1;
+  const afterStart = startIdx + FAQ_JSONLD_START.length;
   const afterEnd = endIdx + FAQ_JSONLD_END.length;
+  if (html.indexOf(FAQ_JSONLD_START, afterStart) !== -1) {
+    throw new Error('[seo-routes] Duplicate FAQ JSON-LD start marker');
+  }
+  if (html.indexOf(FAQ_JSONLD_END, afterEnd) !== -1) {
+    throw new Error('[seo-routes] Duplicate FAQ JSON-LD end marker');
+  }
+
+  const inner = html.slice(afterStart, endIdx).trim();
+  if (!inner.startsWith(JSONLD_SCRIPT_OPEN) || !inner.endsWith(JSONLD_SCRIPT_CLOSE)) {
+    throw new Error('[seo-routes] Unexpected content inside FAQ JSON-LD markers');
+  }
+  const jsonBody = inner.slice(JSONLD_SCRIPT_OPEN.length, -JSONLD_SCRIPT_CLOSE.length);
+  if (jsonBody.toLowerCase().includes('</script')) {
+    throw new Error('[seo-routes] Unexpected closing script tag inside FAQ JSON-LD payload');
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonBody);
+  } catch (error) {
+    throw new Error(`[seo-routes] Invalid FAQ JSON-LD payload: ${error.message}`, { cause: error });
+  }
+  if (parsed?.['@type'] !== 'FAQPage') {
+    throw new Error('[seo-routes] FAQ JSON-LD markers must wrap an FAQPage script block');
+  }
+
+  const lineStart = html.lastIndexOf('\n', startIdx) + 1;
   const lineEnd = html.indexOf('\n', afterEnd);
-  const cutEnd = lineEnd === -1 ? afterEnd : lineEnd + 1;
-  return html.slice(0, lineStart) + html.slice(cutEnd);
+  const leading = html.slice(lineStart, startIdx);
+  const trailing = html.slice(afterEnd, lineEnd === -1 ? html.length : lineEnd);
+  const ownsWholeLines = leading.trim() === '' && trailing.trim() === '';
+  const cutStart = ownsWholeLines ? lineStart : startIdx;
+  const cutEnd = ownsWholeLines ? (lineEnd === -1 ? html.length : lineEnd + 1) : afterEnd;
+  return html.slice(0, cutStart) + html.slice(cutEnd);
 }
 
 function applyHeadMeta(html, { title, description, robots, canonicalUrl }) {
