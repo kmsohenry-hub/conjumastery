@@ -5,6 +5,79 @@
 [build.environment]
   NODE_VERSION = "24"
 
+# Explicit internal 200 rewrites to pre-rendered route shells (no redirect to Vercel, no catch-all).
+[[redirects]]
+  from = "/lecons"
+  to = "/lecons/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/exercices"
+  to = "/exercices/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/test"
+  to = "/test/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/temps-verbaux"
+  to = "/temps-verbaux/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/verbes-irreguliers"
+  to = "/verbes-irreguliers/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/comparatif"
+  to = "/comparatif/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/revisions"
+  to = "/revisions/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/points-faibles"
+  to = "/points-faibles/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/recherche"
+  to = "/recherche/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/favoris"
+  to = "/favoris/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/statistiques"
+  to = "/statistiques/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/parametres"
+  to = "/parametres/index.html"
+  status = 200
+  force = true
+
 [[headers]]
   for = "/*"
   [headers.values]
@@ -12,18 +85,87 @@
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 [[headers]]
   for = "/"
   [headers.values]
     Cache-Control = "no-cache"
-    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 [[headers]]
   for = "/index.html"
   [headers.values]
     Cache-Control = "no-cache"
-    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+[[headers]]
+  for = "/404.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/*/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/lecons"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/exercices"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/test"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/temps-verbaux"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/verbes-irreguliers"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/comparatif"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/revisions"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/points-faibles"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/recherche"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/favoris"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/statistiques"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/parametres"
+  [headers.values]
+    Cache-Control = "no-cache"
 
 [[headers]]
   for = "/sw.js"

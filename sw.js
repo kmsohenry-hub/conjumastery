@@ -51,23 +51,26 @@ self.addEventListener('fetch', (event) => {
             const copy = response.clone();
             caches
               .open(CACHE_NAME)
-              .then((cache) => cache.put('./index.html', copy))
+              .then((cache) => cache.put(event.request, copy))
               .catch(() => {});
           }
           return response;
         })
         .catch(() =>
-          caches.match('./index.html').then((cachedIndex) => {
-            if (cachedIndex) return cachedIndex;
-            if (typeof globalThis.Response === 'function') {
-              return new globalThis.Response('Offline', {
-                status: 503,
-                statusText: 'Offline',
-                headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-              });
-            }
-            return undefined;
-          }),
+          caches
+            .match(event.request)
+            .then((cachedPage) => cachedPage || caches.match('/index.html'))
+            .then((cachedFallback) => {
+              if (cachedFallback) return cachedFallback;
+              if (typeof globalThis.Response === 'function') {
+                return new globalThis.Response('Offline', {
+                  status: 503,
+                  statusText: 'Offline',
+                  headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                });
+              }
+              return undefined;
+            }),
         ),
     );
     return;

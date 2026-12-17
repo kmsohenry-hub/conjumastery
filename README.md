@@ -1,12 +1,12 @@
 <p align="center">
   <img
     src="docs/assets/conjumastery-banner.png"
-    alt="ConjuMaster UK — Plateforme d'apprentissage de la conjugaison anglaise britannique"
+    alt="ConjuMastery — Plateforme d'apprentissage de la conjugaison anglaise britannique"
     width="100%"
   />
 </p>
 
-<h1 align="center">ConjuMaster UK</h1>
+<h1 align="center">ConjuMastery</h1>
 
 <p align="center">
   <strong>Application web interactive et hors-ligne pour maîtriser la conjugaison de l’anglais britannique.</strong>
@@ -27,7 +27,7 @@
 
 ---
 
-**ConjuMaster UK** enseigne la grammaire et la conjugaison anglaises en plaçant l’**anglais britannique (_British English_)** au centre du parcours, sans transformer chaque exercice en QCM rigide. Les données pédagogiques, le moteur de correction et la progression restent entièrement locaux dans le navigateur (PWA installable, stockage `localStorage`, fonctionnement hors-ligne), tandis qu’une couche Node optionnelle expose des routes `/api/github/*` sécurisées côté serveur lorsque l’application est hébergée.
+**ConjuMastery** enseigne la grammaire et la conjugaison anglaises en plaçant l’**anglais britannique (_British English_)** au centre du parcours, sans transformer chaque exercice en QCM rigide. Les données pédagogiques, le moteur de correction et la progression restent entièrement locaux dans le navigateur (PWA installable, stockage `localStorage`, fonctionnement hors-ligne), tandis qu’une couche Node optionnelle expose des routes `/api/github/*` sécurisées côté serveur lorsque l’application est hébergée.
 
 ## Table des matières
 
@@ -108,12 +108,12 @@ conjumastery/
 ├── sw.js                       # Service Worker PWA avec cache hashé et pré-cache généré au build
 ├── public/
 │   ├── manifest.webmanifest    # Métadonnées d'installation PWA copiées à la racine de dist/
+│   ├── og-image.png            # Image de partage Open Graph / Twitter (1200×630)
 │   ├── robots.txt              # Directives d'indexation copiées à la racine de dist/
-│   ├── sitemap.xml             # Sitemap canonique Vercel copié à la racine de dist/
-│   ├── sitemap-netlify.xml     # Sitemap miroir Netlify copié à la racine de dist/
+│   ├── sitemap-netlify.xml     # Ancien sitemap miroir Netlify (conservé tant que présent dans Search Console)
 │   └── icons/                  # Icônes PWA (192×192, 512×512)
-├── vercel.json                 # Build Vite → dist/ et en-têtes sécurité/cache Vercel
-├── netlify.toml                # Build Vite (Node 24) → dist/ et en-têtes sécurité/cache Netlify
+├── vercel.json                 # Build Vite → dist/, rewrites explicites et en-têtes sécurité/cache Vercel
+├── netlify.toml                # Build Vite (Node 24) → dist/, rewrites internes 200 et en-têtes sécurité/cache Netlify
 ├── server.js                   # Serveur HTTP de production (dist/ + middleware /api/github)
 ├── server/
 │   ├── githubMiddleware.js     # Routeur /api/github/* avec restriction loopback stricte
@@ -121,6 +121,7 @@ conjumastery/
 ├── scripts/
 │   └── performance-budget.mjs  # Contrôle automatisé des poids HTML / CSS / JS dans dist/
 ├── src/
+│   ├── routes.js               # Source de vérité des routes, titres, descriptions, indexabilité et sitemap
 │   ├── pwa.js                  # Enregistrement SW, bannière hors-ligne, notification de mise à jour
 │   ├── data/                   # 10 modules de contenu + façade APP_DATA avec index O(1)
 │   ├── core/

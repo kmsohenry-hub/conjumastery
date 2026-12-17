@@ -8,104 +8,153 @@
     <meta name="google-site-verification" content="a96gsFhr3t7HvbMZRkuJnywY8k_6W0ygjASKOQOMn6I" />
     <meta
       name="description"
-      content="Application web interactive pour apprendre et réviser la conjugaison de l'anglais britannique : leçons structurées, exercices ciblés, tests et répétition espacée."
+      content="Apprends la conjugaison anglaise britannique : les 18 temps verbaux, 143 verbes irréguliers, exercices interactifs et répétition espacée. Gratuit, sans inscription."
     />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://conjumastery.vercel.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="fr_FR" />
-    <meta property="og:site_name" content="ConjuMaster UK" />
-    <meta property="og:title" content="ConjuMaster UK — Maîtrisez la conjugaison anglaise" />
+    <meta property="og:site_name" content="ConjuMastery" />
+    <meta property="og:title" content="ConjuMastery | Conjugaison anglaise, 18 temps et exercices" />
     <meta
       property="og:description"
-      content="Application web interactive pour apprendre et réviser la conjugaison de l'anglais britannique : leçons structurées, exercices ciblés, tests et répétition espacée."
+      content="Apprends la conjugaison anglaise britannique : les 18 temps verbaux, 143 verbes irréguliers, exercices interactifs et répétition espacée. Gratuit, sans inscription."
     />
     <meta property="og:url" content="https://conjumastery.vercel.app/" />
-    <meta property="og:image" content="https://conjumastery.vercel.app/icons/icon-512.png" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="ConjuMaster UK — Maîtrisez la conjugaison anglaise" />
+    <meta property="og:image" content="https://conjumastery.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="ConjuMastery | Conjugaison anglaise, 18 temps et exercices"
+    />
     <meta
       name="twitter:description"
-      content="Application web interactive pour apprendre et réviser la conjugaison de l'anglais britannique."
+      content="Apprends la conjugaison anglaise britannique : les 18 temps verbaux, 143 verbes irréguliers, exercices interactifs et répétition espacée. Gratuit, sans inscription."
     />
-    <meta name="twitter:image" content="https://conjumastery.vercel.app/icons/icon-512.png" />
-    <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <meta name="twitter:image" content="https://conjumastery.vercel.app/og-image.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
-    <title>ConjuMaster UK — Maîtrisez la conjugaison anglaise</title>
+    <title>ConjuMastery | Conjugaison anglaise, 18 temps et exercices</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "ConjuMastery",
+        "url": "https://conjumastery.vercel.app/",
+        "description": "Apprends la conjugaison anglaise britannique : les 18 temps verbaux, 143 verbes irréguliers, exercices interactifs et répétition espacée.",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "fr",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+      }
+    </script>
+    <!-- faq-jsonld:start -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Combien y a-t-il de temps verbaux en anglais ?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "ConjuMastery couvre les 18 temps verbaux anglais, avec leurs structures, leurs usages et des exercices pour chacun."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Combien de verbes irréguliers anglais faut-il connaître ?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "ConjuMastery rassemble 143 verbes irréguliers avec leurs trois formes : base, prétérit et participe passé."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "ConjuMastery est-il gratuit ?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Oui, ConjuMastery est gratuit et fonctionne sans inscription, directement dans le navigateur."
+            }
+          }
+        ]
+      }
+    </script>
+    <!-- faq-jsonld:end -->
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🇬🇧</text></svg>"
     />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <!-- SIDEBAR -->
     <div class="sidebar-overlay" id="sidebarOverlay" data-action="toggle-sidebar"></div>
     <aside class="sidebar" id="sidebar">
-      <div
+      <a
         class="sidebar-brand"
         id="sidebarBrand"
+        href="/"
         data-page="dashboard"
-        role="button"
-        tabindex="0"
-        aria-label="Retour à l'accueil"
+        aria-label="ConjuMastery — Retour à l'accueil"
       >
         <div class="logo-icon">🇬🇧</div>
-        <div>
-          ConjuMaster <span style="font-weight: 400; font-size: 0.8rem; opacity: 0.7">UK</span>
-        </div>
-      </div>
+        <div>ConjuMastery</div>
+      </a>
       <nav class="sidebar-nav" aria-label="Navigation principale">
         <div class="nav-section-title">Principal</div>
-        <a class="nav-item active" data-page="dashboard" role="button" tabindex="0">
+        <a class="nav-item active" href="/" data-page="dashboard" aria-current="page">
           <span class="nav-icon">🏠</span> Tableau de bord
         </a>
-        <a class="nav-item" data-page="lessons" role="button" tabindex="0">
+        <a class="nav-item" href="/lecons" data-page="lessons">
           <span class="nav-icon">📚</span> Leçons
           <span class="badge" id="lessonsBadge">20</span>
         </a>
-        <a class="nav-item" data-page="exercises" role="button" tabindex="0">
+        <a class="nav-item" href="/exercices" data-page="exercises">
           <span class="nav-icon">🎮</span> Exercices
         </a>
-        <a class="nav-item" data-page="test" role="button" tabindex="0">
+        <a class="nav-item" href="/test" data-page="test">
           <span class="nav-icon">🧪</span> Mode Test
         </a>
 
         <div class="nav-section-title">Référence</div>
-        <a class="nav-item" data-page="tenses" role="button" tabindex="0">
+        <a class="nav-item" href="/temps-verbaux" data-page="tenses">
           <span class="nav-icon">⏱️</span> Temps verbaux
         </a>
-        <a class="nav-item" data-page="verbs" role="button" tabindex="0">
+        <a class="nav-item" href="/verbes-irreguliers" data-page="verbs">
           <span class="nav-icon">📖</span> Verbes irréguliers
         </a>
-        <a class="nav-item" data-page="comparison" role="button" tabindex="0">
+        <a class="nav-item" href="/comparatif" data-page="comparison">
           <span class="nav-icon">📊</span> Comparatif
         </a>
 
         <div class="nav-section-title">Outils</div>
-        <a class="nav-item" data-page="revision" role="button" tabindex="0">
+        <a class="nav-item" href="/revisions" data-page="revision">
           <span class="nav-icon">🔄</span> Révisions
           <span class="badge" id="revisionBadge">0</span>
         </a>
-        <a class="nav-item" data-page="weakpoints" role="button" tabindex="0">
+        <a class="nav-item" href="/points-faibles" data-page="weakpoints">
           <span class="nav-icon">🎯</span> Points faibles
         </a>
-        <a class="nav-item" data-page="search" role="button" tabindex="0">
+        <a class="nav-item" href="/recherche" data-page="search">
           <span class="nav-icon">🔍</span> Recherche
         </a>
-        <a class="nav-item" data-page="favorites" role="button" tabindex="0">
+        <a class="nav-item" href="/favoris" data-page="favorites">
           <span class="nav-icon">⭐</span> Favoris
         </a>
 
         <div class="nav-section-title">Paramètres</div>
-        <a class="nav-item" data-page="stats" role="button" tabindex="0">
+        <a class="nav-item" href="/statistiques" data-page="stats">
           <span class="nav-icon">📈</span> Statistiques
         </a>
-        <a class="nav-item" data-page="settings" role="button" tabindex="0">
+        <a class="nav-item" href="/parametres" data-page="settings">
           <span class="nav-icon">⚙️</span> Paramètres
         </a>
       </nav>
@@ -161,7 +210,7 @@
       </header>
 
       <div class="page active" id="page-dashboard">
-        <div class="section-title">Bienvenue sur ConjuMaster 🇬🇧</div>
+        <div class="section-title">Bienvenue sur ConjuMastery 🇬🇧</div>
         <div class="section-subtitle">Maîtrisez la conjugaison anglaise, temps par temps.</div>
 
         <div class="grid grid-4" style="margin-bottom: 20px">
@@ -632,7 +681,7 @@
       <div class="modal" id="modalContent"></div>
     </div>
 
-    <script type="module" src="src/pwa.js"></script>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="/src/pwa.js"></script>
+    <script type="module" src="/app.js"></script>
   </body>
 </html>

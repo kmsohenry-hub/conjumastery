@@ -37,6 +37,17 @@ import { State } from '../core/state/State.js';
 import { APP_DATA } from '../data/index.js';
 import { showToast } from './utils/toast.js';
 import { getOrderedLessons, getPreviousLesson, UNLOCK_THRESHOLD } from '../core/progression.js';
+import {
+  DEFAULT_PAGE,
+  NOT_FOUND_META,
+  VALID_PAGES,
+  getCanonicalUrl,
+  getRouteByPage,
+  getRouteByPath,
+  normalizePathname,
+} from '../routes.js';
+
+export { VALID_PAGES };
 
 let _previousActiveElement = null;
 let _modalFocusTimer = null;
@@ -105,28 +116,112 @@ export function setModalOpenState(isOpen) {
   syncMainContentInertState();
 }
 
-export const VALID_PAGES = new Set([
-  'dashboard',
-  'lessons',
-  'exercises',
-  'test',
-  'tenses',
-  'verbs',
-  'comparison',
-  'revision',
-  'weakpoints',
-  'search',
-  'favorites',
-  'stats',
-  'settings',
-]);
-
-export function resolvePageFromHash(hash) {
+function extractHashPage(hash) {
   const raw = typeof hash === 'string' ? hash.replace(/^#/, '').trim() : '';
-  return VALID_PAGES.has(raw) ? raw : 'dashboard';
+  return VALID_PAGES.has(raw) ? raw : null;
 }
 
-export function navigateTo(page, { updateHash = true, moduleIndex } = {}) {
+export function resolvePageFromHash(hash) {
+  return extractHashPage(hash) ?? DEFAULT_PAGE;
+}
+
+export function isKnownLocation(loc) {
+  return Boolean(getRouteByPath(normalizePathname(loc?.pathname)));
+}
+
+export function resolvePageFromLocation(loc) {
+  const pathRoute = getRouteByPath(normalizePathname(loc?.pathname));
+  if (!pathRoute) {
+    return DEFAULT_PAGE;
+  }
+  if (pathRoute.page !== DEFAULT_PAGE) {
+    return pathRoute.page;
+  }
+  return extractHashPage(loc?.hash) ?? pathRoute.page;
+}
+
+export function syncInitialLocation(page) {
+  const route = getRouteByPage(page);
+  if (!route || typeof window === 'undefined' || !window.location) return;
+  if (!isKnownLocation(window.location)) return;
+  const hasLegacyHash = extractHashPage(window.location.hash) !== null;
+  if (window.location.pathname === route.path && !hasLegacyHash) return;
+  const search = window.location.search || '';
+  const hash = hasLegacyHash ? '' : window.location.hash || '';
+  if (typeof window.history?.replaceState === 'function') {
+    try {
+      window.history.replaceState({ page }, '', `${route.path}${search}${hash}`);
+    } catch {
+      // Ignore restricted history contexts
+    }
+  }
+}
+
+function setHeadTag(selector, tagName, keyAttr, keyVal, valueAttr, value) {
+  let el = document.querySelector(selector);
+  if (!el && document.head) {
+    el = document.createElement(tagName);
+    el.setAttribute(keyAttr, keyVal);
+    document.head.appendChild(el);
+  }
+  if (el) el.setAttribute(valueAttr, value);
+}
+
+function removeHeadTag(selector) {
+  document.querySelectorAll(selector).forEach((el) => el.remove());
+}
+
+function applyDocumentMetadata({ title, description, robots, canonicalUrl }) {
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+  document.title = title;
+  setHeadTag('meta[name="description"]', 'meta', 'name', 'description', 'content', description);
+  setHeadTag('meta[name="robots"]', 'meta', 'name', 'robots', 'content', robots);
+  if (canonicalUrl) {
+    setHeadTag('link[rel="canonical"]', 'link', 'rel', 'canonical', 'href', canonicalUrl);
+    setHeadTag('meta[property="og:url"]', 'meta', 'property', 'og:url', 'content', canonicalUrl);
+  } else {
+    removeHeadTag('link[rel="canonical"]');
+    removeHeadTag('meta[property="og:url"]');
+  }
+  setHeadTag('meta[property="og:title"]', 'meta', 'property', 'og:title', 'content', title);
+  setHeadTag(
+    'meta[property="og:description"]',
+    'meta',
+    'property',
+    'og:description',
+    'content',
+    description,
+  );
+  setHeadTag('meta[name="twitter:title"]', 'meta', 'name', 'twitter:title', 'content', title);
+  setHeadTag(
+    'meta[name="twitter:description"]',
+    'meta',
+    'name',
+    'twitter:description',
+    'content',
+    description,
+  );
+}
+
+function updateDocumentMetadata(route) {
+  applyDocumentMetadata({
+    title: route.title,
+    description: route.description,
+    robots: route.indexable ? 'index, follow' : 'noindex, follow',
+    canonicalUrl: getCanonicalUrl(route),
+  });
+}
+
+function updateNotFoundMetadata() {
+  applyDocumentMetadata({
+    title: NOT_FOUND_META.title,
+    description: NOT_FOUND_META.description,
+    robots: NOT_FOUND_META.robots,
+    canonicalUrl: null,
+  });
+}
+
+export function navigateTo(page, { updateHistory = true, moduleIndex, notFound = false } = {}) {
   if (page !== 'test') {
     cancelTest();
   }
@@ -149,22 +244,13 @@ export function navigateTo(page, { updateHash = true, moduleIndex } = {}) {
     }
   });
 
-  const titles = {
-    dashboard: 'Tableau de bord',
-    lessons: 'Leçons',
-    exercises: 'Exercices',
-    test: 'Mode Test',
-    tenses: 'Temps verbaux',
-    verbs: 'Verbes irréguliers',
-    comparison: 'Comparatif',
-    revision: 'Révisions',
-    weakpoints: 'Points faibles',
-    search: 'Recherche',
-    favorites: 'Favoris',
-    stats: 'Statistiques',
-    settings: 'Paramètres',
-  };
-  document.getElementById('pageTitle').textContent = titles[page] || page;
+  const route = getRouteByPage(page);
+  document.getElementById('pageTitle').textContent = route?.heading || page;
+  if (notFound) {
+    updateNotFoundMetadata();
+  } else if (route) {
+    updateDocumentMetadata(route);
+  }
 
   // Render page content
   switch (page) {
@@ -229,11 +315,11 @@ export function navigateTo(page, { updateHash = true, moduleIndex } = {}) {
     setModalOpenState(false);
   }
 
-  if (updateHash && VALID_PAGES.has(page) && typeof window !== 'undefined' && window.location) {
-    const nextHash = `#${page}`;
-    if (window.location.hash !== nextHash && typeof window.history?.pushState === 'function') {
+  if (updateHistory && !notFound && route && typeof window !== 'undefined' && window.location) {
+    const sameLocation = window.location.pathname === route.path && window.location.hash === '';
+    if (!sameLocation && typeof window.history?.pushState === 'function') {
       try {
-        window.history.pushState({ page }, '', nextHash);
+        window.history.pushState({ page }, '', route.path);
       } catch {
         // Ignore restricted history contexts
       }
@@ -374,7 +460,8 @@ window.addEventListener('keydown', (e) => {
       if (
         target.tagName === 'BUTTON' ||
         target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA'
+        target.tagName === 'TEXTAREA' ||
+        (target.tagName === 'A' && target.hasAttribute?.('href'))
       ) {
         return;
       }
@@ -531,6 +618,21 @@ export function initEventDelegation() {
     ) {
       const page = navItem.dataset.page;
       if (page) {
+        if (navItem.tagName === 'A' && navItem.hasAttribute('href')) {
+          const isPlainLeftClick =
+            !e.defaultPrevented &&
+            e.button === 0 &&
+            !e.metaKey &&
+            !e.ctrlKey &&
+            !e.shiftKey &&
+            !e.altKey &&
+            (!navItem.target || navItem.target === '_self') &&
+            !navItem.hasAttribute('download');
+          if (!isPlainLeftClick) {
+            return;
+          }
+          e.preventDefault();
+        }
         const rawModIdx = navItem.dataset.moduleIndex;
         const parsedModIdx = rawModIdx !== undefined ? Number(rawModIdx) : undefined;
         const navOpts =
@@ -739,8 +841,18 @@ export function initEventDelegation() {
   });
 
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('popstate', () => {
+      navigateTo(resolvePageFromLocation(window.location), {
+        updateHistory: false,
+        notFound: !isKnownLocation(window.location),
+      });
+    });
     window.addEventListener('hashchange', () => {
-      navigateTo(resolvePageFromHash(window.location?.hash), { updateHash: false });
+      if (!isKnownLocation(window.location)) return;
+      const hashPage = extractHashPage(window.location?.hash);
+      if (!hashPage) return;
+      syncInitialLocation(hashPage);
+      navigateTo(hashPage, { updateHistory: false });
     });
     window.addEventListener('resize', () => {
       if (

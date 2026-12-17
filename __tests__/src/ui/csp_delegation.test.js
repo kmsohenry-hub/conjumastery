@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { navigateTo } from '../../../src/ui/navigation.js';
+import { ROUTES, getRouteByPage } from '../../../src/routes.js';
 
 describe('CSP Strict Enforcement & Global Zero Inline Handlers (AUDIT-01, AUDIT-02)', () => {
   let indexHtmlContent;
@@ -104,12 +105,21 @@ describe('CSP Strict Enforcement & Global Zero Inline Handlers (AUDIT-01, AUDIT-
     expect(document.getElementById('sidebar').classList.contains('open')).toBe(true);
   });
 
-  it('ensures nav-items and mode-cards have role="button" and tabindex="0" for keyboard accessibility (P-06)', () => {
+  it('uses native anchor links with real hrefs for sidebar navigation and keeps role="button" on mode-cards', () => {
+    const brandLink = document.getElementById('sidebarBrand');
+    expect(brandLink.tagName).toBe('A');
+    expect(brandLink.getAttribute('href')).toBe('/');
+    expect(brandLink.hasAttribute('role')).toBe(false);
+
     const navItems = document.querySelectorAll('.sidebar .nav-item');
-    expect(navItems.length).toBeGreaterThan(0);
+    expect(navItems).toHaveLength(ROUTES.length);
     navItems.forEach((item) => {
-      expect(item.getAttribute('role')).toBe('button');
-      expect(item.getAttribute('tabindex')).toBe('0');
+      const route = getRouteByPage(item.dataset.page);
+      expect(route).toBeDefined();
+      expect(item.tagName).toBe('A');
+      expect(item.getAttribute('href')).toBe(route.path);
+      expect(item.hasAttribute('role')).toBe(false);
+      expect(item.hasAttribute('tabindex')).toBe(false);
     });
 
     const modeCards = document.querySelectorAll('.mode-card');

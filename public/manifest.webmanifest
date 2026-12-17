@@ -1,6 +1,7 @@
 {
-  "name": "ConjuMaster UK",
-  "short_name": "ConjuMaster",
+  "id": "/",
+  "name": "ConjuMastery",
+  "short_name": "ConjuMastery",
   "description": "Maîtrisez la conjugaison anglaise britannique avec des exercices interactifs.",
   "lang": "fr",
   "start_url": "./",

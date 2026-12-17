@@ -1,6 +1,8 @@
 import {
+  isKnownLocation,
   navigateTo,
-  resolvePageFromHash,
+  resolvePageFromLocation,
+  syncInitialLocation,
   toggleSidebar,
   toggleTheme,
   setTheme,
@@ -395,8 +397,10 @@ export function init() {
     });
   }
   updateUI();
-  const initialPage = resolvePageFromHash(window.location?.hash);
-  navigateTo(initialPage, { updateHash: false });
+  const initialPage = resolvePageFromLocation(window.location);
+  const notFound = !isKnownLocation(window.location);
+  syncInitialLocation(initialPage);
+  navigateTo(initialPage, { updateHistory: false, notFound });
 
   // Apply saved theme
   setTheme(State.data.settings.theme === 'dark' ? 'dark' : 'light');

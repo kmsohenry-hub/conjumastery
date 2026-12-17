@@ -21,7 +21,7 @@ export function announceUpdate(registration, { reload }) {
     waitingWorker.postMessage({ type: 'SKIP_WAITING' });
   };
 
-  return showToast('🎉 Une nouvelle version de ConjuMaster est disponible.', 'info', {
+  return showToast('🎉 Une nouvelle version de ConjuMastery est disponible.', 'info', {
     actionLabel: 'Mettre à jour',
     onAction: applyUpdate,
     duration: 0,
@@ -34,7 +34,7 @@ export function registerServiceWorker({ reload } = {}) {
 
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js')
+      .register('/sw.js', { scope: '/' })
       .then((registration) => {
         if (registration.waiting) {
           announceUpdate(registration, { reload: reloadPage });

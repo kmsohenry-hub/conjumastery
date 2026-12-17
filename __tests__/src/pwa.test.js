@@ -149,7 +149,7 @@ describe('service worker registration', () => {
       window.dispatchEvent(new Event('load'));
       await Promise.resolve();
       await Promise.resolve();
-      expect(register).toHaveBeenCalledWith('./sw.js');
+      expect(register).toHaveBeenCalledWith('/sw.js', { scope: '/' });
       registration.addEventListener.mock.calls[0][1]();
       listeners.statechange();
     } finally {
