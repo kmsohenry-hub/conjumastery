@@ -39,7 +39,21 @@ describe('SEO crawlability and indexing assets', () => {
     expect(html).toContain('<link rel="canonical" href="https://conjumastery.vercel.app/" />');
     expect(html).toContain('<meta property="og:title"');
     expect(html).toContain('<meta property="og:url" content="https://conjumastery.vercel.app/" />');
-    expect(html).toContain('<meta name="twitter:card" content="summary" />');
+    expect(html).toContain(
+      '<title>ConjuMastery | Conjugaison anglaise, 18 temps et exercices</title>',
+    );
+    expect(html).toContain('<meta property="og:site_name" content="ConjuMastery" />');
+    expect(html).toContain(
+      '<meta property="og:image" content="https://conjumastery.vercel.app/og-image.png" />',
+    );
+    expect(html).toContain('<meta property="og:image:width" content="1200" />');
+    expect(html).toContain('<meta property="og:image:height" content="630" />');
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+    expect(html).toContain(
+      '<meta name="twitter:image" content="https://conjumastery.vercel.app/og-image.png" />',
+    );
+    expect(html).toContain('"@type": "WebApplication"');
+    expect(html).toContain('"@type": "FAQPage"');
     expect(html).toContain('<link rel="apple-touch-icon" href="icons/icon-192.png" />');
     expect(html).toContain('name="description"');
     expect(html).toContain('content="Ao0PW3Z1nU193rP3f1bMfoqTUAtOh81CKwCtv2AyCq4"');

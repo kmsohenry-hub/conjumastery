@@ -1,12 +1,12 @@
 <p align="center">
   <img
     src="docs/assets/conjumastery-banner.png"
-    alt="ConjuMaster UK — Plateforme d'apprentissage de la conjugaison anglaise britannique"
+    alt="ConjuMastery — Plateforme d'apprentissage de la conjugaison anglaise britannique"
     width="100%"
   />
 </p>
 
-<h1 align="center">ConjuMaster UK</h1>
+<h1 align="center">ConjuMastery</h1>
 
 <p align="center">
   <strong>Application web interactive et hors-ligne pour maîtriser la conjugaison de l’anglais britannique.</strong>
@@ -27,7 +27,7 @@
 
 ---
 
-**ConjuMaster UK** enseigne la grammaire et la conjugaison anglaises en plaçant l’**anglais britannique (_British English_)** au centre du parcours, sans transformer chaque exercice en QCM rigide. Les données pédagogiques, le moteur de correction et la progression restent entièrement locaux dans le navigateur (PWA installable, stockage `localStorage`, fonctionnement hors-ligne), tandis qu’une couche Node optionnelle expose des routes `/api/github/*` sécurisées côté serveur lorsque l’application est hébergée.
+**ConjuMastery** enseigne la grammaire et la conjugaison anglaises en plaçant l’**anglais britannique (_British English_)** au centre du parcours, sans transformer chaque exercice en QCM rigide. Les données pédagogiques, le moteur de correction et la progression restent entièrement locaux dans le navigateur (PWA installable, stockage `localStorage`, fonctionnement hors-ligne), tandis qu’une couche Node optionnelle expose des routes `/api/github/*` sécurisées côté serveur lorsque l’application est hébergée.
 
 ## Table des matières
 

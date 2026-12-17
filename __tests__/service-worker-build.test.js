@@ -94,7 +94,7 @@ describe('production service worker & PWA build integrity', () => {
       expect(servedManifest.headers['content-type']).toBe(
         'application/manifest+json; charset=utf-8',
       );
-      expect(JSON.parse(servedManifest.body.toString('utf8')).short_name).toBe('ConjuMaster');
+      expect(JSON.parse(servedManifest.body.toString('utf8')).short_name).toBe('ConjuMastery');
 
       const servedIcon = await httpGet(port, '/icons/icon-192.png');
       expect(servedIcon.status).toBe(200);

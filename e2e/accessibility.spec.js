@@ -204,7 +204,7 @@ test('serves SEO and PWA static assets from root with HTTP 200', async ({ reques
     ['/robots.txt', 'Allow: /'],
     ['/sitemap.xml', 'https://conjumastery.vercel.app/'],
     ['/sitemap-netlify.xml', 'https://conjumastery.netlify.app/'],
-    ['/manifest.webmanifest', '"short_name": "ConjuMaster"'],
+    ['/manifest.webmanifest', '"short_name": "ConjuMastery"'],
   ]) {
     const res = await request.get(assetPath);
     expect(res.status(), `${assetPath} should return 200`).toBe(200);

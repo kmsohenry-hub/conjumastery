@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('loads the dashboard and navigates to exercises', async ({ page }) => {
-  await expect(page).toHaveTitle(/ConjuMaster UK/);
+  await expect(page).toHaveTitle('ConjuMastery | Conjugaison anglaise, 18 temps et exercices');
   await expect(page.locator('#page-dashboard')).toBeVisible();
 
   await page.locator('[data-page="exercises"]').click();
