@@ -166,7 +166,7 @@ test('runs global search case-insensitively and switches comparison tabs', async
   await expect(page.locator('#comparisonContent .comparison-table')).toContainText('Prétérit');
 });
 
-test('preserves hash route across reload, manages backup/import and resets via accessible modal', async ({
+test('preserves clean route across reload, manages backup/import and resets via accessible modal', async ({
   page,
 }) => {
   const dialogs = [];
@@ -206,7 +206,7 @@ test('preserves hash route across reload, manages backup/import and resets via a
   await expect(page.locator('#dashXP')).toHaveText('120');
 
   await page.locator('.nav-item[data-page="settings"]').click();
-  await expect(page).toHaveURL(/#settings$/);
+  await expect(page).toHaveURL(/\/parametres$/);
 
   await page.reload();
   await expect(page.locator('#page-settings')).toHaveClass(/active/);
@@ -371,4 +371,45 @@ test('revises passive_voice and reported_speech from Revision queue with readabl
   await page.locator('#exSkipBtn').click();
   await expect(page.locator('#exerciseFeedback')).toBeVisible();
   expect(pageErrors).toEqual([]);
+});
+
+test('supports clean French URLs, per-view metadata, browser back/forward, and legacy hash conversion', async ({
+  page,
+}) => {
+  await expect(page.locator('.nav-item[data-page="lessons"]')).toHaveAttribute('href', '/lecons');
+  await expect(page.locator('#sidebarBrand')).toHaveAttribute('href', '/');
+
+  await page.locator('.nav-item[data-page="lessons"]').click();
+  await expect(page).toHaveURL(/\/lecons$/);
+  await expect(page).toHaveTitle('Leçons de conjugaison anglaise, parcours complet | ConjuMastery');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    /parcours module par module/i,
+  );
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://conjumastery.vercel.app/lecons',
+  );
+
+  await page.locator('.nav-item[data-page="tenses"]').click();
+  await expect(page).toHaveURL(/\/temps-verbaux$/);
+  await expect(page).toHaveTitle('Les 18 temps verbaux anglais, guide complet | ConjuMastery');
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/lecons$/);
+  await expect(page.locator('#page-lessons')).toBeVisible();
+  await expect(page).toHaveTitle('Leçons de conjugaison anglaise, parcours complet | ConjuMastery');
+
+  await page.goForward();
+  await expect(page).toHaveURL(/\/temps-verbaux$/);
+  await expect(page.locator('#page-tenses')).toBeVisible();
+
+  await page.goto('/?utm_source=legacy#verbs');
+  await expect(page).toHaveURL(/\/verbes-irreguliers\?utm_source=legacy$/);
+  await expect(page.locator('#page-verbs')).toBeVisible();
+  await expect(page).toHaveTitle('143 verbes irréguliers anglais, les 3 formes | ConjuMastery');
+
+  await page.goto('/route-inconnue');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('#page-dashboard')).toBeVisible();
 });

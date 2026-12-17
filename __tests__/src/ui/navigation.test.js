@@ -104,13 +104,18 @@ import {
   navigateTo,
   openModal,
   resolvePageFromHash,
+  resolvePageFromLocation,
   setTheme,
+  syncInitialLocation,
   toggleSidebar,
   toggleTheme,
 } from '../../../src/ui/navigation.js';
+import { getCanonicalUrl, getRouteByPage } from '../../../src/routes.js';
 
 beforeEach(() => {
   vi.useFakeTimers();
+  document.head.innerHTML = '';
+  document.title = '';
   document.body.innerHTML = `
     <aside id="sidebar"></aside><div id="sidebarOverlay"></div><button id="themeBtn"></button><div id="pageTitle"></div>
     <div id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div id="modalContent">
@@ -122,7 +127,7 @@ beforeEach(() => {
   Object.values(mocks).forEach((fn) => fn.mockClear());
   document.documentElement.removeAttribute('data-theme');
   window.innerWidth = 1024;
-  window.history.replaceState(null, '', '#dashboard');
+  window.history.replaceState(null, '', '/');
 });
 
 describe('navigation', () => {
@@ -193,7 +198,7 @@ describe('navigation', () => {
     const brand = document.createElement('div');
     brand.className = 'sidebar-brand';
     brand.dataset.page = 'dashboard';
-    brand.innerHTML = '<div class="logo-icon">🇬🇧</div><div>ConjuMaster UK</div>';
+    brand.innerHTML = '<div class="logo-icon">🇬🇧</div><div>ConjuMastery</div>';
     document.getElementById('sidebar').appendChild(brand);
 
     brand.querySelector('.logo-icon').click();
@@ -679,29 +684,158 @@ describe('navigation', () => {
     expect(window.executeResetProgress).toHaveBeenCalled();
   });
 
-  it('resolves URL hashes and syncs browser history safely', () => {
+  it('resolves paths and legacy hashes, syncs History API, and updates document metadata', () => {
     expect(VALID_PAGES.has('verbs')).toBe(true);
     expect(resolvePageFromHash('#verbs')).toBe('verbs');
     expect(resolvePageFromHash('')).toBe('dashboard');
     expect(resolvePageFromHash('#unknown-route')).toBe('dashboard');
 
+    expect(resolvePageFromLocation({ pathname: '/lecons', hash: '' })).toBe('lessons');
+    expect(resolvePageFromLocation({ pathname: '/lecons/', hash: '' })).toBe('lessons');
+    expect(resolvePageFromLocation({ pathname: '/verbes-irreguliers/index.html', hash: '' })).toBe(
+      'verbs',
+    );
+    expect(resolvePageFromLocation({ pathname: '/', hash: '#verbs' })).toBe('verbs');
+    expect(resolvePageFromLocation({ pathname: '/', hash: '#unknown' })).toBe('dashboard');
+    expect(resolvePageFromLocation({ pathname: '/route-inconnue', hash: '' })).toBe('dashboard');
+    expect(resolvePageFromLocation(null)).toBe('dashboard');
+
+    // Legacy hash URL preserves search query via replaceState
+    window.history.replaceState(null, '', '/?utm_source=test#verbs');
+    const replaceSpy = vi.spyOn(window.history, 'replaceState');
+    syncInitialLocation(resolvePageFromLocation(window.location));
+    expect(replaceSpy).toHaveBeenCalledWith(
+      { page: 'verbs' },
+      '',
+      '/verbes-irreguliers?utm_source=test',
+    );
+    expect(window.location.pathname).toBe('/verbes-irreguliers');
+    expect(window.location.search).toBe('?utm_source=test');
+    expect(window.location.hash).toBe('');
+
+    // Already-canonical path does not trigger replaceState
+    replaceSpy.mockClear();
+    syncInitialLocation('verbs');
+    expect(replaceSpy).not.toHaveBeenCalled();
+
+    // Unknown path rewrites to / preserving search query and non-route hash
+    window.history.replaceState(null, '', '/inconnue?ref=1#section');
+    replaceSpy.mockClear();
+    syncInitialLocation(resolvePageFromLocation(window.location));
+    expect(replaceSpy).toHaveBeenCalledWith({ page: 'dashboard' }, '', '/?ref=1#section');
+    replaceSpy.mockRestore();
+
+    // Pre-existing head tags are updated via setAttribute (never duplicated)
+    document.head.innerHTML = `
+      <meta name="description" content="old" />
+      <meta name="robots" content="index, follow" />
+      <link rel="canonical" href="https://conjumastery.vercel.app/" />
+    `;
+    window.history.replaceState(null, '', '/');
     const pushSpy = vi.spyOn(window.history, 'pushState');
     navigateTo('verbs');
-    expect(pushSpy).toHaveBeenCalledWith({ page: 'verbs' }, '', '#verbs');
-    expect(window.location.hash).toBe('#verbs');
+    const verbsRoute = getRouteByPage('verbs');
+    expect(pushSpy).toHaveBeenCalledWith({ page: 'verbs' }, '', '/verbes-irreguliers');
+    expect(window.location.pathname).toBe('/verbes-irreguliers');
+    expect(document.title).toBe(verbsRoute.title);
+    expect(document.querySelectorAll('meta[name="description"]')).toHaveLength(1);
+    expect(document.querySelector('meta[name="description"]').getAttribute('content')).toBe(
+      verbsRoute.description,
+    );
+    expect(document.querySelector('meta[name="robots"]').getAttribute('content')).toBe(
+      'index, follow',
+    );
+    expect(document.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(
+      getCanonicalUrl(verbsRoute),
+    );
+    expect(document.querySelector('meta[property="og:title"]').getAttribute('content')).toBe(
+      verbsRoute.title,
+    );
+    expect(document.querySelector('meta[property="og:url"]').getAttribute('content')).toBe(
+      getCanonicalUrl(verbsRoute),
+    );
+    expect(document.querySelector('meta[name="twitter:description"]').getAttribute('content')).toBe(
+      verbsRoute.description,
+    );
 
+    // Navigating to the same path does not push a duplicate history entry
     pushSpy.mockClear();
-    navigateTo('lessons', { updateHash: false });
+    navigateTo('verbs');
     expect(pushSpy).not.toHaveBeenCalled();
 
+    // updateHistory: false updates view and metadata without pushing history
+    navigateTo('settings', { updateHistory: false });
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(document.querySelector('meta[name="robots"]').getAttribute('content')).toBe(
+      'noindex, follow',
+    );
+
+    // Unknown page does not push history
     navigateTo('future-page');
+    expect(pushSpy).not.toHaveBeenCalled();
+
+    // popstate (browser back/forward) syncs view and title without pushing
+    window.history.replaceState({ page: 'lessons' }, '', '/lecons');
+    window.dispatchEvent(new Event('popstate'));
+    expect(document.getElementById('page-lessons').classList.contains('active')).toBe(true);
+    expect(document.getElementById('pageTitle').textContent).toBe('Leçons');
+    expect(document.title).toBe(getRouteByPage('lessons').title);
     expect(pushSpy).not.toHaveBeenCalled();
     pushSpy.mockRestore();
 
-    window.history.replaceState(null, '', '#settings');
+    // Legacy hashchange converts to clean path via replaceState; unknown hash is ignored
+    window.history.replaceState(null, '', '/lecons#not-a-page');
     window.dispatchEvent(new Event('hashchange'));
+    expect(window.location.pathname).toBe('/lecons');
+
+    window.history.replaceState(null, '', '/?utm=2#settings');
+    window.dispatchEvent(new Event('hashchange'));
+    expect(window.location.pathname).toBe('/parametres');
+    expect(window.location.search).toBe('?utm=2');
+    expect(window.location.hash).toBe('');
     expect(document.getElementById('page-settings').classList.contains('active')).toBe(true);
     expect(document.getElementById('pageTitle').textContent).toBe('Paramètres');
+  });
+
+  it('intercepts plain left clicks on anchor links, ignores modified clicks, and skips Space on links', () => {
+    const link = document.createElement('a');
+    link.className = 'nav-item';
+    link.href = '/lecons';
+    link.dataset.page = 'lessons';
+    document.getElementById('sidebar').appendChild(link);
+
+    const MouseEventCtor = window.MouseEvent;
+    for (const init of [
+      { button: 1 },
+      { button: 0, ctrlKey: true },
+      { button: 0, metaKey: true },
+      { button: 0, shiftKey: true },
+      { button: 0, altKey: true },
+    ]) {
+      const ev = new MouseEventCtor('click', { bubbles: true, cancelable: true, ...init });
+      link.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(false);
+    }
+    expect(mocks.renderLessons).not.toHaveBeenCalled();
+
+    // Plain left click intercepts navigation and calls preventDefault
+    const plain = new MouseEventCtor('click', { bubbles: true, cancelable: true, button: 0 });
+    link.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(true);
+    expect(mocks.renderLessons).toHaveBeenCalledOnce();
+    expect(window.location.pathname).toBe('/lecons');
+
+    // Space and Enter on native <a href> do not trigger synthetic click
+    const clickSpy = vi.fn();
+    link.addEventListener('click', clickSpy);
+    const spaceEv = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    link.dispatchEvent(spaceEv);
+    expect(spaceEv.defaultPrevented).toBe(false);
+    expect(clickSpy).not.toHaveBeenCalled();
+
+    const enterEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    link.dispatchEvent(enterEv);
+    expect(clickSpy).not.toHaveBeenCalled();
   });
 
   it('marks sidebar inert while modal is open, cancels focus timer on immediate close, and closes mobile drawer on desktop resize', () => {

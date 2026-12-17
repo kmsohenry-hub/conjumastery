@@ -120,6 +120,7 @@ code {
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #fff;
+  text-decoration: none;
   display: flex;
   align-items: center;
   gap: 11px;
