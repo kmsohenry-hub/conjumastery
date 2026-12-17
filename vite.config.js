@@ -29,11 +29,20 @@ function replaceRequired(html, pattern, replacement, label) {
   return html.replace(pattern, () => replacement);
 }
 
+const FAQ_JSONLD_START = '<!-- faq-jsonld:start -->';
+const FAQ_JSONLD_END = '<!-- faq-jsonld:end -->';
+
 function stripFaqJsonLd(html) {
-  return html.replace(
-    /[ \t]*<script\s+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>\r?\n?/g,
-    (block, body) => (/"@type"\s*:\s*"FAQPage"/.test(body) ? '' : block),
-  );
+  const startIdx = html.indexOf(FAQ_JSONLD_START);
+  const endIdx = html.indexOf(FAQ_JSONLD_END);
+  if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
+    throw new Error('[seo-routes] Missing FAQ JSON-LD markers');
+  }
+  const lineStart = html.lastIndexOf('\n', startIdx) + 1;
+  const afterEnd = endIdx + FAQ_JSONLD_END.length;
+  const lineEnd = html.indexOf('\n', afterEnd);
+  const cutEnd = lineEnd === -1 ? afterEnd : lineEnd + 1;
+  return html.slice(0, lineStart) + html.slice(cutEnd);
 }
 
 function applyHeadMeta(html, { title, description, robots, canonicalUrl }) {
