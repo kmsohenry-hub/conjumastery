@@ -180,6 +180,21 @@ describe('production service worker & PWA build integrity', () => {
       expect(notFoundHtml).not.toContain('property="og:url"');
       expect(notFoundHtml).not.toContain('"@type": "FAQPage"');
 
+      const unknownRoute = await httpGet(port, '/route-inconnue');
+      expect(unknownRoute.status).toBe(404);
+      expect(unknownRoute.headers['content-type']).toBe('text/html; charset=utf-8');
+      expect(unknownRoute.headers['cache-control']).toBe(home.headers['cache-control']);
+      expect(unknownRoute.headers['x-content-type-options']).toBe(
+        home.headers['x-content-type-options'],
+      );
+      expect(unknownRoute.headers['x-frame-options']).toBe(home.headers['x-frame-options']);
+      expect(unknownRoute.headers['referrer-policy']).toBe(home.headers['referrer-policy']);
+      expect(unknownRoute.headers['permissions-policy']).toBe(home.headers['permissions-policy']);
+      expect(unknownRoute.headers['content-security-policy']).toBe(
+        home.headers['content-security-policy'],
+      );
+      expect(unknownRoute.body.toString('utf8')).toBe(notFoundHtml);
+
       const servedNetlifySitemap = await httpGet(port, '/sitemap-netlify.xml');
       expect(servedNetlifySitemap.status).toBe(200);
       expect(servedNetlifySitemap.headers['content-type']).toBe('application/xml; charset=utf-8');

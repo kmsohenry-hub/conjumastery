@@ -206,4 +206,100 @@ describe('production HTTP server (server.js)', () => {
       await rm(emptyDir, { recursive: true, force: true });
     }
   });
+
+  test('serves generated 404.html with status 404 and matching headers when present, keeping 200 for known routes and static files', async () => {
+    const builtRoot = await mkdtemp(join(tmpdir(), 'conjumastery-404-'));
+    const builtDist = join(builtRoot, 'dist');
+    const secretDir = join(builtRoot, 'dist-secret');
+    const indexHtml = '<!doctype html><title>Home</title>';
+    const lessonHtml = '<!doctype html><title>Leçons</title>';
+    const notFoundHtml =
+      '<!doctype html><title>Page introuvable | ConjuMastery</title><meta name="robots" content="noindex, follow" />';
+
+    await mkdir(join(builtDist, 'lecons'), { recursive: true });
+    await mkdir(join(builtDist, 'assets'), { recursive: true });
+    await mkdir(secretDir, { recursive: true });
+    await writeFile(join(builtDist, 'index.html'), indexHtml);
+    await writeFile(join(builtDist, 'lecons', 'index.html'), lessonHtml);
+    await writeFile(join(builtDist, '404.html'), notFoundHtml);
+    await writeFile(join(builtDist, 'assets', 'main-abc123.js'), 'console.log("ok");');
+    await writeFile(join(secretDir, 'secret.txt'), 'TOP_SECRET_DATA');
+
+    const builtServer = createAppServer({ distDir: builtDist, middleware: middlewareSpy });
+    await new Promise((resolve) => builtServer.listen(0, '127.0.0.1', resolve));
+    const builtPort = builtServer.address().port;
+
+    try {
+      const home = await rawHttpRequest(builtPort, '/');
+      expect(home.status).toBe(200);
+      expect(home.body).toBe(indexHtml);
+
+      const lesson = await rawHttpRequest(builtPort, '/lecons');
+      expect(lesson.status).toBe(200);
+      expect(lesson.body).toBe(lessonHtml);
+
+      const asset = await rawHttpRequest(builtPort, '/assets/main-abc123.js');
+      expect(asset.status).toBe(200);
+      expect(asset.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+
+      const unknown = await rawHttpRequest(builtPort, '/route-inconnue?ref=1');
+      expect(unknown.status).toBe(404);
+      expect(unknown.body).toBe(notFoundHtml);
+      expect(unknown.headers['content-type']).toBe('text/html; charset=utf-8');
+      expect(unknown.headers['cache-control']).toBe(home.headers['cache-control']);
+      expect(unknown.headers['x-content-type-options']).toBe(
+        home.headers['x-content-type-options'],
+      );
+      expect(unknown.headers['x-frame-options']).toBe(home.headers['x-frame-options']);
+      expect(unknown.headers['referrer-policy']).toBe(home.headers['referrer-policy']);
+      expect(unknown.headers['permissions-policy']).toBe(home.headers['permissions-policy']);
+      expect(unknown.headers['content-security-policy']).toBe(
+        home.headers['content-security-policy'],
+      );
+
+      const unknownHead = await rawHttpRequest(builtPort, '/route-inconnue', { method: 'HEAD' });
+      expect(unknownHead.status).toBe(404);
+      expect(unknownHead.body).toBe('');
+      expect(unknownHead.headers['content-type']).toBe('text/html; charset=utf-8');
+      expect(unknownHead.headers['cache-control']).toBe(home.headers['cache-control']);
+      expect(unknownHead.headers['content-security-policy']).toBe(
+        home.headers['content-security-policy'],
+      );
+
+      const missingAsset = await rawHttpRequest(builtPort, '/assets/missing-chunk.js');
+      expect(missingAsset.status).toBe(404);
+      expect(missingAsset.headers['content-type']).toBe('text/plain; charset=utf-8');
+      expect(missingAsset.body).toBe('Not found');
+
+      for (const probe of ['/../dist-secret/secret.txt', '/%2e%2e/dist-secret/secret.txt']) {
+        const res = await rawHttpRequest(builtPort, probe);
+        expect(res.status).toBe(404);
+        expect(res.body).toBe(notFoundHtml);
+        expect(res.body).not.toContain('TOP_SECRET_DATA');
+      }
+    } finally {
+      await new Promise((resolve) => builtServer.close(resolve));
+      await rm(builtRoot, { recursive: true, force: true });
+    }
+  });
+
+  test('returns plain-text 404 without falling back to 200 index.html if 404.html exists but cannot be read', async () => {
+    const brokenDist = await mkdtemp(join(tmpdir(), 'conjumastery-404-err-'));
+    await writeFile(join(brokenDist, 'index.html'), '<!doctype html><title>Home</title>');
+    await mkdir(join(brokenDist, '404.html'));
+
+    const brokenServer = createAppServer({ distDir: brokenDist, middleware: middlewareSpy });
+    await new Promise((resolve) => brokenServer.listen(0, '127.0.0.1', resolve));
+    const brokenPort = brokenServer.address().port;
+
+    try {
+      const res = await rawHttpRequest(brokenPort, '/route-inconnue');
+      expect(res.status).toBe(404);
+      expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
+      expect(res.body).toBe('Not found');
+    } finally {
+      await new Promise((resolve) => brokenServer.close(resolve));
+      await rm(brokenDist, { recursive: true, force: true });
+    }
+  });
 });

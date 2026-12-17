@@ -83,6 +83,31 @@ function applyStaticHeaders(res, filePath, distRoot) {
   }
 }
 
+function sendFileResponse(res, statusCode, filePath, content, distRoot, method) {
+  res.statusCode = statusCode;
+  applyStaticHeaders(res, filePath, distRoot);
+  res.end(method === 'HEAD' ? undefined : content);
+}
+
+async function sendFallbackResponse(res, notFoundHtmlPath, indexHtmlPath, distRoot, method) {
+  try {
+    const notFound = await readFile(notFoundHtmlPath);
+    sendFileResponse(res, 404, notFoundHtmlPath, notFound, distRoot, method);
+    return;
+  } catch (err) {
+    if (err?.code !== 'ENOENT') {
+      sendTextError(res, 404, 'Not found', method);
+      return;
+    }
+  }
+  try {
+    const fallback = await readFile(indexHtmlPath);
+    sendFileResponse(res, 200, indexHtmlPath, fallback, distRoot, method);
+  } catch {
+    sendTextError(res, 404, 'Not found', method);
+  }
+}
+
 function isWithinDirectory(candidatePath, baseDir) {
   return candidatePath === baseDir || candidatePath.startsWith(baseDir + sep);
 }
@@ -92,6 +117,7 @@ const githubMiddleware = createGitHubMiddleware();
 export function createAppServer({ distDir = DIST_DIR, middleware = githubMiddleware } = {}) {
   const normalizedDistDir = resolve(distDir);
   const indexHtmlPath = join(normalizedDistDir, 'index.html');
+  const notFoundHtmlPath = join(normalizedDistDir, '404.html');
 
   const server = createServer(async (req, res) => {
     const method = (req.method || 'GET').toUpperCase();
@@ -129,18 +155,18 @@ export function createAppServer({ distDir = DIST_DIR, middleware = githubMiddlew
       const relative = decodedPathname === '/' ? 'index.html' : decodedPathname.replace(/^\/+/, '');
       const resolved = resolve(normalizedDistDir, relative);
       const inDist = isWithinDirectory(resolved, normalizedDistDir);
-      const targetPath = inDist ? resolved : indexHtmlPath;
 
       try {
-        const info = await stat(targetPath);
-        const filePath = info.isDirectory() ? join(targetPath, 'index.html') : targetPath;
+        if (!inDist) {
+          throw new Error('Path outside dist directory');
+        }
+        const info = await stat(resolved);
+        const filePath = info.isDirectory() ? join(resolved, 'index.html') : resolved;
         if (!isWithinDirectory(filePath, normalizedDistDir)) {
           throw new Error('Path outside dist directory');
         }
         const content = await readFile(filePath);
-        res.statusCode = 200;
-        applyStaticHeaders(res, filePath, normalizedDistDir);
-        res.end(method === 'HEAD' ? undefined : content);
+        sendFileResponse(res, 200, filePath, content, normalizedDistDir, method);
       } catch {
         const requestedExt = extname(decodedPathname).toLowerCase();
         const isTraversalProbe = reqUrl.includes('..') || /%2e%2e/i.test(reqUrl);
@@ -148,14 +174,7 @@ export function createAppServer({ distDir = DIST_DIR, middleware = githubMiddlew
           sendTextError(res, 404, 'Not found', method);
           return;
         }
-        try {
-          const fallback = await readFile(indexHtmlPath);
-          res.statusCode = 200;
-          applyStaticHeaders(res, indexHtmlPath, normalizedDistDir);
-          res.end(method === 'HEAD' ? undefined : fallback);
-        } catch {
-          sendTextError(res, 404, 'Not found', method);
-        }
+        await sendFallbackResponse(res, notFoundHtmlPath, indexHtmlPath, normalizedDistDir, method);
       }
     } catch {
       if (!res.headersSent) {
