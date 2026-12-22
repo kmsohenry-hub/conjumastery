@@ -36,12 +36,14 @@ APP_DATA.specialTopicsById = Object.freeze(
       name: 'Passive Voice',
       nameFR: 'Voix Passive',
       lessonId: 'l_passive',
+      level: 'expert',
     }),
     reported_speech: Object.freeze({
       id: 'reported_speech',
       name: 'Reported Speech',
       nameFR: 'Discours Indirect',
       lessonId: 'l_reported',
+      level: 'expert',
     }),
   }),
 );

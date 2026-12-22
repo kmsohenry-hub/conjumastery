@@ -2,13 +2,17 @@ import { describe, expect, test, vi } from 'vitest';
 import { APP_DATA } from '../../../../src/data/index.js';
 import {
   buildFillAcceptedAnswers,
+  formatAtTenseFR,
+  formatUsingTenseFR,
   generateCorrection,
   generateQuestions,
   generateQCM,
+  generateSingleQuestion,
   generateTransform,
   generateFill,
   generatePassiveQuestion,
   generateReportedQuestion,
+  toMidSentenceSubject,
 } from '../../../../src/core/exercises/generator.js';
 import { answerMatches } from '../../../../src/core/exercises/validation.js';
 
@@ -322,6 +326,73 @@ describe('generator core distribution', () => {
       );
       expect(johnLeap.sentence).toMatch(/^If John ___ forward, he will /);
       expect(johnLeap.sentence).not.toContain('will leap');
+
+      // Edge branches: empty/I/It/Sarah/custom proper name, mishap verbs, unknown verb fallback
+      expect(toMidSentenceSubject('')).toBe('');
+      expect(toMidSentenceSubject(null)).toBe('');
+      expect(toMidSentenceSubject('I')).toBe('I');
+      expect(toMidSentenceSubject('The children')).toBe('the children');
+      expect(toMidSentenceSubject('Alice')).toBe('Alice');
+
+      expect(formatAtTenseFR('Conditionnels mixtes')).toBe('aux Conditionnels mixtes');
+      expect(formatAtTenseFR('Voix Passive')).toBe('à la Voix Passive');
+      expect(formatAtTenseFR('Présent simple')).toBe('au Présent simple');
+      expect(formatAtTenseFR(null)).toBe('au ');
+      expect(formatUsingTenseFR('Conditionnels mixtes')).toBe('les Conditionnels mixtes');
+      expect(formatUsingTenseFR('Voix Passive')).toBe('la Voix Passive');
+      expect(formatUsingTenseFR('Présent simple')).toBe('le temps Présent simple');
+      expect(formatUsingTenseFR(null)).toBe('le temps ');
+
+      const itFreeze = generateCorrection(APP_DATA.tensesById.conditional_0, 'It', 'freeze', true);
+      expect(itFreeze.answer).toMatch(/^If it freezes solid, it (?:faces a delay|regrets it)\.$/);
+
+      const aliceCustomVerb = generateFill(
+        APP_DATA.tensesById.conditional_1,
+        'Alice',
+        'collaborate',
+        true,
+      );
+      expect(aliceCustomVerb.sentence).toMatch(
+        /^If Alice ___ \(collaborate\) on time, Alice will /,
+      );
+
+      const sarahForget = generateCorrection(
+        APP_DATA.tensesById.conditional_2,
+        'Sarah',
+        'forget',
+        true,
+      );
+      expect(sarahForget.answer).toMatch(
+        /^If Sarah forgot the key, she would (?:face a delay|regret it)\.$/,
+      );
+
+      // Impersonal-only verbs are filtered for human subjects when action verbs exist
+      const humanFiltered = generateSingleQuestion(
+        'fill',
+        APP_DATA.tensesById.past_simple,
+        ['She'],
+        ['cost', 'stink', 'work'],
+        'intermediate',
+      );
+      expect(humanFiltered.sentence).toContain('(work)');
+
+      const itAllowed = generateSingleQuestion(
+        'fill',
+        APP_DATA.tensesById.past_simple,
+        ['It'],
+        ['cost'],
+        'intermediate',
+      );
+      expect(itAllowed.sentence).toContain('(cost)');
+
+      const fallbackPool = generateSingleQuestion(
+        'fill',
+        APP_DATA.tensesById.past_simple,
+        ['She'],
+        ['cost'],
+        'intermediate',
+      );
+      expect(fallbackPool.sentence).toContain('(cost)');
     } finally {
       spy.mockRestore();
     }

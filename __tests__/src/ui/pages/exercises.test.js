@@ -407,18 +407,11 @@ describe('exercises page', () => {
 
     startExerciseForLesson('l_reported');
     vi.advanceTimersByTime(100);
-    expect(engine.start).toHaveBeenLastCalledWith(
-      'mixed',
-      [],
-      'expert',
-      15,
-      'l_reported',
-      false,
-    );
+    expect(engine.start).toHaveBeenLastCalledWith('mixed', [], 'expert', 15, 'l_reported', false);
     expect(document.getElementById('exDifficulty').textContent).toBe('Expert');
   });
 
-  it('starts a tense-focused session asynchronously using the tense level', () => {
+  it('starts a tense-focused session asynchronously using tense or special-topic level', () => {
     startExerciseForTense('future_will');
     vi.advanceTimersByTime(100);
     expect(navigateTo).toHaveBeenCalledWith('exercises');
@@ -430,9 +423,31 @@ describe('exercises page', () => {
       null,
       false,
     );
+
+    startExerciseForTense('passive_voice');
+    vi.advanceTimersByTime(100);
+    expect(engine.start).toHaveBeenLastCalledWith(
+      'mixed',
+      ['passive_voice'],
+      'expert',
+      10,
+      null,
+      false,
+    );
+
+    startExerciseForTense('unknown_topic');
+    vi.advanceTimersByTime(100);
+    expect(engine.start).toHaveBeenLastCalledWith(
+      'mixed',
+      ['unknown_topic'],
+      'intermediate',
+      10,
+      null,
+      false,
+    );
   });
 
-  it('shows warning feedback on empty QCM/text validation, blurs mode-card focus, and tailors finish threshold notes to context', () => {
+  it('shows warning feedback on empty QCM/text validation, blurs mode-card focus, and tailors finish threshold notes to all contexts', () => {
     const modeCard = document.createElement('div');
     modeCard.className = 'mode-card active';
     modeCard.tabIndex = 0;
@@ -456,7 +471,16 @@ describe('exercises page', () => {
       'Sélectionnez une réponse',
     );
 
-    // Free QCM summary does not mention unlocking next course
+    const fillQ = { type: 'fill', tenseId: 'present_simple', sentence: 'He ___.', answer: 'runs' };
+    engine.getCurrent.mockReturnValue(fillQ);
+    renderExerciseQuestion(fillQ);
+    document.getElementById('exerciseInput').value = '   ';
+    validateExercise();
+    expect(document.getElementById('toastContainer')?.textContent).toContain(
+      'Saisissez une réponse',
+    );
+
+    // 1. Free practice (failed & passed)
     engine.getProgress.mockReturnValue({ current: 10, total: 10, score: 5 });
     engine.currentLessonId = null;
     engine.isRevision = false;
@@ -466,6 +490,58 @@ describe('exercises page', () => {
     );
     expect(document.getElementById('exerciseQuestionContainer').textContent).not.toContain(
       'débloquer le cours suivant',
+    );
+
+    engine.getProgress.mockReturnValue({ current: 10, total: 10, score: 8 });
+    finishExercise();
+    expect(document.getElementById('exerciseQuestionContainer').textContent).toContain(
+      'Entraînement libre réussi',
+    );
+
+    // 2. Revision session (failed & passed)
+    engine.isRevision = true;
+    engine.getProgress.mockReturnValue({ current: 4, total: 4, score: 1 });
+    finishExercise();
+    expect(document.getElementById('exerciseQuestionContainer').textContent).toContain(
+      'Poursuivez vos révisions',
+    );
+    engine.getProgress.mockReturnValue({ current: 4, total: 4, score: 4 });
+    finishExercise();
+    expect(document.getElementById('exerciseQuestionContainer').textContent).toContain(
+      'Session de révision maîtrisée',
+    );
+
+    // 3. Unlockable lesson (failed), already-completed lesson (failed & passed), and final lesson (failed & passed)
+    engine.isRevision = false;
+    engine.currentLessonId = 'l_present_simple';
+    engine.getProgress.mockReturnValue({ current: 10, total: 10, score: 5 });
+    finishExercise();
+    expect(document.getElementById('exerciseQuestionContainer').textContent).toContain(
+      'pour débloquer le cours suivant',
+    );
+
+    state.data = { completedLessons: ['l_present_simple'] };
+    finishExercise();
+    expect(document.getElementById('exerciseQuestionContainer').textContent).toContain(
+      'Objectif recommandé',
+    );
+    engine.getProgress.mockReturnValue({ current: 10, total: 10, score: 9 });
+    finishExercise();
+    expect(document.getElementById('exerciseQuestionContainer').textContent).toContain(
+      'Objectif de maîtrise atteint',
+    );
+    delete state.data;
+
+    engine.currentLessonId = 'l_reported';
+    engine.getProgress.mockReturnValue({ current: 10, total: 10, score: 5 });
+    finishExercise();
+    expect(document.getElementById('exerciseQuestionContainer').textContent).toContain(
+      'pour valider cette leçon',
+    );
+    engine.getProgress.mockReturnValue({ current: 10, total: 10, score: 9 });
+    finishExercise();
+    expect(document.getElementById('exerciseQuestionContainer').textContent).toContain(
+      'Leçon finale validée',
     );
   });
 

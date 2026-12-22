@@ -426,6 +426,7 @@ code {
   padding: 22px 24px;
   box-shadow: var(--shadow);
   border: 1px solid var(--border);
+  min-width: 0;
   transition:
     border-color var(--transition),
     box-shadow var(--transition);
@@ -1446,23 +1447,24 @@ code {
   height: 184px;
   padding: 12px 4px 8px;
   border-bottom: 1px solid var(--border);
+  max-width: 100%;
   overflow-x: auto;
 }
 
 .bar-item {
-  flex: 1 0 58px;
+  flex: 1;
   height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
-  min-width: 58px;
+  min-width: 0;
 }
 
 #statsChart .bar-item {
-  flex: 1 0 74px;
-  min-width: 74px;
+  flex: 1 0 72px;
+  min-width: 72px;
 }
 
 .bar {

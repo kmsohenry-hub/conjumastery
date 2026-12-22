@@ -452,37 +452,37 @@ export function toMidSentenceSubject(subj) {
 
 function getConditionalContext(subj, verb, is3rdSing) {
   const ifSubj = toMidSentenceSubject(subj);
-  const compText = CONDITIONAL_VERB_COMPLEMENTS[verb] || 'on time';
-  const ifComp = compText ? ` ${compText}` : '';
+  const ifComp = ` ${CONDITIONAL_VERB_COMPLEMENTS[verb] || 'on time'}`;
 
   let resSubj;
   let resIs3rd;
-  const lower = String(subj || '').toLowerCase();
-  if (subj === 'I') {
+  const rawSubj = String(subj);
+  const lower = rawSubj.toLowerCase();
+  if (rawSubj === 'I') {
     resSubj = 'I';
     resIs3rd = false;
   } else if (lower === 'you' || lower === 'we' || lower === 'they') {
     resSubj = lower;
     resIs3rd = false;
-  } else if (lower === 'he' || MASC_PROPER_SUBJECTS.has(subj)) {
+  } else if (lower === 'he' || MASC_PROPER_SUBJECTS.has(rawSubj)) {
     resSubj = 'he';
     resIs3rd = true;
-  } else if (lower === 'she' || FEM_PROPER_SUBJECTS.has(subj)) {
+  } else if (lower === 'she' || FEM_PROPER_SUBJECTS.has(rawSubj)) {
     resSubj = 'she';
     resIs3rd = true;
   } else if (lower === 'it') {
     resSubj = 'it';
     resIs3rd = true;
-  } else if (!is3rdSing || LOWERCASE_MID_SENTENCE_RE.test(String(subj || ''))) {
+  } else if (!is3rdSing || LOWERCASE_MID_SENTENCE_RE.test(rawSubj)) {
     resSubj = 'they';
     resIs3rd = false;
   } else {
-    resSubj = String(subj || '');
-    resIs3rd = Boolean(is3rdSing);
+    resSubj = rawSubj;
+    resIs3rd = true;
   }
 
   const pool = MISHAP_VERBS.has(verb) ? MISHAP_CONSEQUENCES : POSITIVE_CONSEQUENCES;
-  const safeVerb = String(verb || '');
+  const safeVerb = String(verb);
   let hash = 0;
   for (let i = 0; i < safeVerb.length; i++) {
     hash = (hash * 31 + safeVerb.charCodeAt(i)) >>> 0;
@@ -505,7 +505,7 @@ function getConditionalContext(subj, verb, is3rdSing) {
   };
 }
 
-function formatAtTenseFR(nameFR) {
+export function formatAtTenseFR(nameFR) {
   const label = String(nameFR || '').trim();
   if (/^Conditionnels\b/i.test(label)) {
     return `aux ${label}`;
@@ -516,7 +516,7 @@ function formatAtTenseFR(nameFR) {
   return `au ${label}`;
 }
 
-function formatUsingTenseFR(nameFR) {
+export function formatUsingTenseFR(nameFR) {
   const label = String(nameFR || '').trim();
   if (/^Conditionnels\b/i.test(label)) {
     return `les ${label}`;
@@ -587,11 +587,31 @@ function buildCoreClauseForTense(tenseId, subj, verb, is3rdSing) {
     future_continuous: [`${subj} will be ${ing}`, `will be ${ing}`],
     future_perfect: [`${subj} will have ${pp}`, `will have ${pp}`],
     future_perfect_continuous: [`${subj} will have been ${ing}`, `will have been ${ing}`],
-    conditional_0: [`If ${cond.ifSubj} ${present}${cond.ifComp}`, `If ${cond.ifSubj} ${present}`, present],
-    conditional_1: [`If ${cond.ifSubj} ${present}${cond.ifComp}`, `If ${cond.ifSubj} ${present}`, present],
-    conditional_2: [`If ${cond.ifSubj} ${cond2Past}${cond.ifComp}`, `If ${cond.ifSubj} ${cond2Past}`, cond2Past],
-    conditional_3: [`If ${cond.ifSubj} had ${pp}${cond.ifComp}`, `If ${cond.ifSubj} had ${pp}`, `had ${pp}`],
-    mixed_conditional: [`If ${cond.ifSubj} had ${pp}${cond.ifComp}`, `If ${cond.ifSubj} had ${pp}`, `had ${pp}`],
+    conditional_0: [
+      `If ${cond.ifSubj} ${present}${cond.ifComp}`,
+      `If ${cond.ifSubj} ${present}`,
+      present,
+    ],
+    conditional_1: [
+      `If ${cond.ifSubj} ${present}${cond.ifComp}`,
+      `If ${cond.ifSubj} ${present}`,
+      present,
+    ],
+    conditional_2: [
+      `If ${cond.ifSubj} ${cond2Past}${cond.ifComp}`,
+      `If ${cond.ifSubj} ${cond2Past}`,
+      cond2Past,
+    ],
+    conditional_3: [
+      `If ${cond.ifSubj} had ${pp}${cond.ifComp}`,
+      `If ${cond.ifSubj} had ${pp}`,
+      `had ${pp}`,
+    ],
+    mixed_conditional: [
+      `If ${cond.ifSubj} had ${pp}${cond.ifComp}`,
+      `If ${cond.ifSubj} had ${pp}`,
+      `had ${pp}`,
+    ],
   };
 
   return clauses[tenseId] || [`${subj} ${present}`, present];

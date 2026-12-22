@@ -170,7 +170,7 @@ export function startExerciseForLesson(lessonId) {
   const lessonDifficulty =
     targetLesson.level ||
     targetModule?.level ||
-    (targetLesson.tenseId ? APP_DATA.tensesById?.[targetLesson.tenseId]?.level : null) ||
+    APP_DATA.tensesById?.[targetLesson.tenseId]?.level ||
     'intermediate';
 
   clearPendingExerciseTimer();
@@ -186,7 +186,10 @@ export function startExerciseForLesson(lessonId) {
 }
 
 export function startExerciseForTense(tenseId) {
-  const tenseDifficulty = APP_DATA.tensesById?.[tenseId]?.level || 'intermediate';
+  const tenseDifficulty =
+    APP_DATA.tensesById?.[tenseId]?.level ||
+    APP_DATA.specialTopicsById?.[tenseId]?.level ||
+    'intermediate';
   clearPendingExerciseTimer();
   navigateTo('exercises');
   pendingExerciseTimer = setTimeout(() => {

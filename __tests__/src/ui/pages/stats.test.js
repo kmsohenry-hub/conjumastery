@@ -62,9 +62,7 @@ describe('stats page', () => {
   it('renders distinct readable bar labels across all 18 tenses and 2 special topics', async () => {
     const { APP_DATA } = await import('../../../../src/data/index.js');
     const allTopics = [...APP_DATA.tenses, ...Object.values(APP_DATA.specialTopicsById || {})];
-    state.tenseStats = Object.fromEntries(
-      allTopics.map((t) => [t.id, { correct: 3, total: 4 }]),
-    );
+    state.tenseStats = Object.fromEntries(allTopics.map((t) => [t.id, { correct: 3, total: 4 }]));
     renderStats();
     const labels = [...document.querySelectorAll('#statsChart .bar-label')].map(
       (el) => el.textContent,

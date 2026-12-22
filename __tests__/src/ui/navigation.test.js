@@ -1031,4 +1031,23 @@ describe('navigation', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     expect(State.data.settings.theme).toBe('light');
   });
+
+  it('synchronizes #revisionBadge count with due spaced repetition items on navigateTo', () => {
+    const badge = document.createElement('span');
+    badge.id = 'revisionBadge';
+    badge.textContent = '0';
+    document.body.appendChild(badge);
+
+    State.data = {
+      ...defaultState,
+      spacedRepetition: {
+        due_1: { nextReview: Date.now() - 10_000, tense: 'present_simple' },
+        due_2: { nextReview: Date.now() - 5_000, tense: 'past_simple' },
+        future_1: { nextReview: Date.now() + 86_400_000, tense: 'future_will' },
+      },
+    };
+
+    navigateTo('lessons');
+    expect(badge.textContent).toBe('2');
+  });
 });

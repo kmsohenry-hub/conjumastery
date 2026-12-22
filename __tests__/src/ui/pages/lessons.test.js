@@ -163,4 +163,64 @@ describe('lessons page', () => {
     expect(arrowWithNowOnly).toContain('width:40%');
     expect(arrowWithNowOnly).not.toContain('NaN');
   });
+
+  it('displays minimum attempt hints (< 4 vs >= 4 attempts), Expert module badges, and special modal subtitles', () => {
+    const prevData = mockState.data;
+    try {
+      mockState.data = {
+        completedLessons: [],
+        tenseStats: {
+          present_simple: { correct: 2, total: 2 },
+        },
+      };
+      showModule(0);
+      expect(document.getElementById('lessonContent').textContent).toContain(
+        '2/4 essais min. • 75% requis',
+      );
+
+      mockState.data = {
+        completedLessons: [],
+        tenseStats: {
+          present_simple: { correct: 2, total: 5 },
+        },
+      };
+      showModule(0);
+      expect(document.getElementById('lessonContent').textContent).toContain('40% / 75% requis');
+
+      mockState.data = {
+        completedLessons: [
+          'l_present_simple',
+          'l_present_continuous',
+          'l_past_simple',
+          'l_future_will',
+          'l_future_going_to',
+          'l_present_perfect',
+          'l_past_continuous',
+          'l_zero_cond',
+          'l_first_cond',
+          'l_second_cond',
+          'l_present_perfect_cont',
+          'l_past_perfect',
+          'l_past_perfect_cont',
+          'l_third_cond',
+          'l_mixed_cond',
+        ],
+        tenseStats: {},
+      };
+      showModule(3);
+      expect(document.getElementById('lessonContent').textContent).toContain('Expert');
+
+      openLesson('l_passive', null);
+      expect(document.getElementById('modalContent').textContent).toContain(
+        'Passive Voice • Expert',
+      );
+
+      openLesson('l_reported', null);
+      expect(document.getElementById('modalContent').textContent).toContain(
+        'Concordance des temps • Expert',
+      );
+    } finally {
+      mockState.data = prevData;
+    }
+  });
 });

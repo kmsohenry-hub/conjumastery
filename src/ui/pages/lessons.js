@@ -160,7 +160,7 @@ function renderTenseModal(tense, lessonId) {
       </div>
       <button type="button" class="modal-close" data-action="close-modal" aria-label="Fermer">✕</button>
     </div>
-    
+
     <div class="explain-block">
       <h4>📝 Utilisation</h4>
       ${renderUsageHtml(tense.usage)}
@@ -218,7 +218,10 @@ export function openPassiveModal(lessonId = 'l_passive') {
   if (!modal || !info) return;
   modal.innerHTML = `
     <div class="modal-header">
-      <div class="modal-title" id="modalTitle">Voix Passive</div>
+      <div>
+        <div class="modal-title" id="modalTitle">Voix Passive</div>
+        <div style="color:var(--text-light);font-size:0.9rem">Passive Voice • Expert</div>
+      </div>
       <button type="button" class="modal-close" data-action="close-modal" aria-label="Fermer">✕</button>
     </div>
     <div class="explain-block">
@@ -250,7 +253,10 @@ export function openReportedModal(lessonId = 'l_reported') {
   if (!modal || !info) return;
   modal.innerHTML = `
     <div class="modal-header">
-      <div class="modal-title" id="modalTitle">Discours Indirect (Reported Speech)</div>
+      <div>
+        <div class="modal-title" id="modalTitle">Discours Indirect (Reported Speech)</div>
+        <div style="color:var(--text-light);font-size:0.9rem">Concordance des temps • Expert</div>
+      </div>
       <button type="button" class="modal-close" data-action="close-modal" aria-label="Fermer">✕</button>
     </div>
     <div class="explain-block">
