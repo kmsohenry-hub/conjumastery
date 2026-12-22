@@ -7,7 +7,7 @@ import {
 } from '../../../../src/ui/utils/format.js';
 
 describe('UI formatting utilities (format.js)', () => {
-  it('truncates long strings cleanly without producing double ellipses or cutting mid-punctuation', () => {
+  it('truncates long strings cleanly without double ellipses or mid-punctuation cuts', () => {
     expect(truncateText()).toBe('');
     expect(truncateText(null, 50)).toBe('');
     expect(truncateText('Phrase courte.', 120)).toBe('Phrase courte.');
@@ -16,7 +16,7 @@ describe('UI formatting utilities (format.js)', () => {
     expect(truncateText('Une phrase terminée. Suite inutile', 20)).toBe('Une phrase terminée...');
   });
 
-  it('produces unique compact chart labels for all 18 tenses and 2 special topics plus fallbacks', () => {
+  it('produces unique compact chart labels for all 20 topics plus fallbacks', () => {
     expect(formatChartTopicLabel(null)).toBe('');
     expect(formatChartTopicLabel({})).toBe('');
 
@@ -26,9 +26,8 @@ describe('UI formatting utilities (format.js)', () => {
     expect(labels.every((label) => label.length > 0 && label.length <= 15)).toBe(true);
     expect(new Set(labels).size).toBe(20);
 
-    expect(
-      formatChartTopicLabel({ id: 'custom_1', nameFR: 'Temps continu (forme rare)' }),
-    ).toBe('Temps cont.');
+    const customTopic = { id: 'custom_1', nameFR: 'Temps continu (forme rare)' };
+    expect(formatChartTopicLabel(customTopic)).toBe('Temps cont.');
     expect(formatChartTopicLabel({ name: 'Past Perfect Continuous' })).toBe('Past Perf. Cont.');
     expect(formatChartTopicLabel({ id: 'raw_topic' })).toBe('raw_topic');
   });
