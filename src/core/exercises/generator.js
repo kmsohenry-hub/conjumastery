@@ -215,6 +215,318 @@ export function generateReportedQuestion(indexHint) {
   };
 }
 
+const IMPERSONAL_ONLY_VERBS = new Set([
+  'arise',
+  'bleed',
+  'burst',
+  'cost',
+  'freeze',
+  'shine',
+  'shrink',
+  'sink',
+  'sting',
+  'stink',
+  'swell',
+]);
+
+const LOWERCASE_MID_SENTENCE_RE =
+  /^(?:you|he|she|it|we|they|(?:the|my|our|your|his|her|their|a|an|this|that|these|those|some|many|all)\b)/i;
+const MASC_PROPER_SUBJECTS = new Set(['John']);
+const FEM_PROPER_SUBJECTS = new Set(['Sarah', 'Emma']);
+
+const CONDITIONAL_VERB_COMPLEMENTS = {
+  arise: 'early',
+  ask: 'for help',
+  awake: 'early',
+  be: 'ready',
+  bear: 'the cost',
+  beat: 'the record',
+  become: 'ready',
+  begin: 'on time',
+  bend: 'the rules',
+  bet: 'wisely',
+  bind: 'the pages',
+  bite: 'hard',
+  bleed: 'heavily',
+  blow: 'hard',
+  break: 'the rules',
+  breed: 'horses',
+  bring: 'the map',
+  build: 'a plan',
+  burn: 'the toast',
+  burst: 'suddenly',
+  buy: 'a ticket',
+  call: 'ahead',
+  catch: 'the train',
+  choose: 'carefully',
+  clean: 'the room',
+  cling: 'tightly',
+  close: 'the door',
+  come: 'early',
+  cook: 'well',
+  cost: 'too much',
+  creep: 'quietly',
+  cut: 'costs',
+  deal: 'fairly',
+  dig: 'deep',
+  do: 'the work',
+  draw: 'a plan',
+  dream: 'big',
+  drink: 'enough water',
+  drive: 'carefully',
+  eat: 'well',
+  fall: 'behind',
+  feed: 'the cat',
+  feel: 'better',
+  fight: 'bravely',
+  find: 'the key',
+  finish: 'on time',
+  flee: 'quickly',
+  fling: 'the ball',
+  fly: 'direct',
+  forbid: 'it',
+  forget: 'the key',
+  forgive: 'quickly',
+  freeze: 'solid',
+  get: 'help',
+  give: 'a hand',
+  go: 'early',
+  grind: 'the coffee',
+  grow: 'quickly',
+  hang: 'the coat',
+  have: 'enough time',
+  hear: 'the news',
+  help: 'others',
+  hide: 'the truth',
+  hit: 'the target',
+  hold: 'steady',
+  hurt: 'someone',
+  keep: 'the promise',
+  kneel: 'down',
+  know: 'the rule',
+  lay: 'the table',
+  lead: 'the team',
+  lean: 'forward',
+  leap: 'forward',
+  learn: 'quickly',
+  leave: 'early',
+  lend: 'a hand',
+  let: 'them know',
+  lie: 'still',
+  light: 'the lamp',
+  listen: 'carefully',
+  lose: 'the key',
+  make: 'an effort',
+  mean: 'it',
+  meet: 'on time',
+  mistake: 'the address',
+  open: 'the window',
+  overcome: 'the obstacle',
+  pay: 'on time',
+  play: 'fair',
+  put: 'effort in',
+  quit: 'early',
+  read: 'carefully',
+  ride: 'carefully',
+  ring: 'ahead',
+  rise: 'early',
+  run: 'fast',
+  say: 'so',
+  see: 'the sign',
+  seek: 'advice',
+  sell: 'the house',
+  send: 'a message',
+  set: 'an example',
+  sew: 'it carefully',
+  shake: 'hands',
+  shine: 'brightly',
+  shoot: 'accurately',
+  show: 'patience',
+  shrink: 'quickly',
+  shut: 'the door',
+  sing: 'well',
+  sink: 'fast',
+  sit: 'quietly',
+  sleep: 'well',
+  slide: 'easily',
+  speak: 'clearly',
+  speed: 'up',
+  spell: 'it right',
+  spend: 'wisely',
+  spill: 'the tea',
+  spin: 'fast',
+  spit: 'out',
+  split: 'the bill',
+  spoil: 'the plan',
+  spread: 'the word',
+  spring: 'forward',
+  stand: 'firm',
+  start: 'early',
+  steal: 'the show',
+  stick: 'to the plan',
+  sting: 'badly',
+  stink: 'badly',
+  strike: 'a deal',
+  study: 'hard',
+  swear: 'loudly',
+  sweep: 'the floor',
+  swell: 'quickly',
+  swim: 'daily',
+  swing: 'high',
+  take: 'the train',
+  talk: 'openly',
+  teach: 'clearly',
+  tear: 'the page',
+  tell: 'the truth',
+  think: 'ahead',
+  throw: 'the ball',
+  understand: 'the rule',
+  undertake: 'the task',
+  upset: 'everyone',
+  use: 'the right method',
+  wait: 'patiently',
+  wake: 'up early',
+  walk: 'briskly',
+  watch: 'closely',
+  wear: 'a coat',
+  weave: 'a basket',
+  weep: 'quietly',
+  win: 'the match',
+  wind: 'the clock',
+  withdraw: 'early',
+  work: 'hard',
+  write: 'clearly',
+};
+
+const MISHAP_VERBS = new Set([
+  'bend',
+  'bite',
+  'bleed',
+  'break',
+  'burn',
+  'burst',
+  'cost',
+  'fall',
+  'flee',
+  'forbid',
+  'forget',
+  'freeze',
+  'hide',
+  'hurt',
+  'lose',
+  'mistake',
+  'quit',
+  'shrink',
+  'sink',
+  'spill',
+  'spit',
+  'spoil',
+  'sting',
+  'stink',
+  'swear',
+  'swell',
+  'tear',
+  'upset',
+  'weep',
+]);
+
+const POSITIVE_CONSEQUENCES = [
+  { base: 'succeed', pres3rd: 'succeeds', pp: 'succeeded', mixedAdv: 'today' },
+  { base: 'arrive on time', pres3rd: 'arrives on time', pp: 'arrived on time', mixedAdv: 'today' },
+  { base: 'save time', pres3rd: 'saves time', pp: 'saved time', mixedAdv: 'today' },
+  { base: 'improve quickly', pres3rd: 'improves quickly', pp: 'improved quickly', mixedAdv: 'now' },
+];
+
+const MISHAP_CONSEQUENCES = [
+  { base: 'face a delay', pres3rd: 'faces a delay', pp: 'faced a delay', mixedAdv: 'now' },
+  { base: 'regret it', pres3rd: 'regrets it', pp: 'regretted it', mixedAdv: 'now' },
+];
+
+export function toMidSentenceSubject(subj) {
+  const raw = String(subj || '');
+  if (!raw || raw === 'I') {
+    return raw;
+  }
+  return LOWERCASE_MID_SENTENCE_RE.test(raw) ? raw.charAt(0).toLowerCase() + raw.slice(1) : raw;
+}
+
+function getConditionalContext(subj, verb, is3rdSing) {
+  const ifSubj = toMidSentenceSubject(subj);
+  const ifComp = ` ${CONDITIONAL_VERB_COMPLEMENTS[verb] || 'on time'}`;
+
+  let resSubj;
+  let resIs3rd;
+  const rawSubj = String(subj);
+  const lower = rawSubj.toLowerCase();
+  if (rawSubj === 'I') {
+    resSubj = 'I';
+    resIs3rd = false;
+  } else if (lower === 'you' || lower === 'we' || lower === 'they') {
+    resSubj = lower;
+    resIs3rd = false;
+  } else if (lower === 'he' || MASC_PROPER_SUBJECTS.has(rawSubj)) {
+    resSubj = 'he';
+    resIs3rd = true;
+  } else if (lower === 'she' || FEM_PROPER_SUBJECTS.has(rawSubj)) {
+    resSubj = 'she';
+    resIs3rd = true;
+  } else if (lower === 'it') {
+    resSubj = 'it';
+    resIs3rd = true;
+  } else if (!is3rdSing || LOWERCASE_MID_SENTENCE_RE.test(rawSubj)) {
+    resSubj = 'they';
+    resIs3rd = false;
+  } else {
+    resSubj = rawSubj;
+    resIs3rd = true;
+  }
+
+  const pool = MISHAP_VERBS.has(verb) ? MISHAP_CONSEQUENCES : POSITIVE_CONSEQUENCES;
+  const safeVerb = String(verb);
+  let hash = 0;
+  for (let i = 0; i < safeVerb.length; i++) {
+    hash = (hash * 31 + safeVerb.charCodeAt(i)) >>> 0;
+  }
+  const consequence = pool[hash % pool.length];
+  const resPres = resIs3rd ? consequence.pres3rd : consequence.base;
+  const resBase = consequence.base;
+  const resPP = consequence.pp;
+  const resMixedBase = `${consequence.base} ${consequence.mixedAdv}`;
+
+  return {
+    ifSubj,
+    ifComp,
+    resSubj,
+    resIs3rd,
+    resPres,
+    resBase,
+    resPP,
+    resMixedBase,
+  };
+}
+
+export function formatAtTenseFR(nameFR) {
+  const label = String(nameFR || '').trim();
+  if (/^Conditionnels\b/i.test(label)) {
+    return `aux ${label}`;
+  }
+  if (/^Voix\b/i.test(label)) {
+    return `à la ${label}`;
+  }
+  return `au ${label}`;
+}
+
+export function formatUsingTenseFR(nameFR) {
+  const label = String(nameFR || '').trim();
+  if (/^Conditionnels\b/i.test(label)) {
+    return `les ${label}`;
+  }
+  if (/^Voix\b/i.test(label)) {
+    return `la ${label}`;
+  }
+  return `le temps ${label}`;
+}
+
 function buildSentenceForTense(tenseId, subj, verb, is3rdSing, context = 'practice') {
   const ing = getIngForm(verb);
   const { past, pp } = getIrregularForms(APP_DATA.verbsByBase, verb);
@@ -224,6 +536,7 @@ function buildSentenceForTense(tenseId, subj, verb, is3rdSing, context = 'practi
   const hasHave = is3rdSing ? 'has' : 'have';
   const pastForm = verb === 'be' ? bePast : past;
   const cond2Past = verb === 'be' ? 'were' : pastForm;
+  const cond = getConditionalContext(subj, verb, is3rdSing);
 
   const sentences = {
     present_simple: `${subj} ${present} every day.`,
@@ -239,11 +552,11 @@ function buildSentenceForTense(tenseId, subj, verb, is3rdSing, context = 'practi
     future_continuous: `${subj} will be ${ing} tomorrow evening.`,
     future_perfect: `${subj} will have ${pp} by tomorrow.`,
     future_perfect_continuous: `${subj} will have been ${ing} for two hours by then.`,
-    conditional_0: `If ${subj} ${present}, ${subj} ${present}.`,
-    conditional_1: `If ${subj} ${present}, ${subj} will ${verb}.`,
-    conditional_2: `If ${subj} ${cond2Past}, ${subj} would ${verb}.`,
-    conditional_3: `If ${subj} had ${pp}, ${subj} would have ${pp}.`,
-    mixed_conditional: `If ${subj} had ${pp}, ${subj} would ${verb}.`,
+    conditional_0: `If ${cond.ifSubj} ${present}${cond.ifComp}, ${cond.resSubj} ${cond.resPres}.`,
+    conditional_1: `If ${cond.ifSubj} ${present}${cond.ifComp}, ${cond.resSubj} will ${cond.resBase}.`,
+    conditional_2: `If ${cond.ifSubj} ${cond2Past}${cond.ifComp}, ${cond.resSubj} would ${cond.resBase}.`,
+    conditional_3: `If ${cond.ifSubj} had ${pp}${cond.ifComp}, ${cond.resSubj} would have ${cond.resPP}.`,
+    mixed_conditional: `If ${cond.ifSubj} had ${pp}${cond.ifComp}, ${cond.resSubj} would ${cond.resMixedBase}.`,
   };
 
   return sentences[tenseId] || `${subj} ${present} ${context}.`;
@@ -258,6 +571,7 @@ function buildCoreClauseForTense(tenseId, subj, verb, is3rdSing) {
   const hasHave = is3rdSing ? 'has' : 'have';
   const pastForm = verb === 'be' ? bePast : past;
   const cond2Past = verb === 'be' ? 'were' : pastForm;
+  const cond = getConditionalContext(subj, verb, is3rdSing);
 
   const clauses = {
     present_simple: [`${subj} ${present}`, present],
@@ -273,11 +587,31 @@ function buildCoreClauseForTense(tenseId, subj, verb, is3rdSing) {
     future_continuous: [`${subj} will be ${ing}`, `will be ${ing}`],
     future_perfect: [`${subj} will have ${pp}`, `will have ${pp}`],
     future_perfect_continuous: [`${subj} will have been ${ing}`, `will have been ${ing}`],
-    conditional_0: [`If ${subj} ${present}`, present],
-    conditional_1: [`If ${subj} ${present}`, present],
-    conditional_2: [`If ${subj} ${cond2Past}`, cond2Past],
-    conditional_3: [`If ${subj} had ${pp}`, `had ${pp}`],
-    mixed_conditional: [`If ${subj} had ${pp}`, `had ${pp}`],
+    conditional_0: [
+      `If ${cond.ifSubj} ${present}${cond.ifComp}`,
+      `If ${cond.ifSubj} ${present}`,
+      present,
+    ],
+    conditional_1: [
+      `If ${cond.ifSubj} ${present}${cond.ifComp}`,
+      `If ${cond.ifSubj} ${present}`,
+      present,
+    ],
+    conditional_2: [
+      `If ${cond.ifSubj} ${cond2Past}${cond.ifComp}`,
+      `If ${cond.ifSubj} ${cond2Past}`,
+      cond2Past,
+    ],
+    conditional_3: [
+      `If ${cond.ifSubj} had ${pp}${cond.ifComp}`,
+      `If ${cond.ifSubj} had ${pp}`,
+      `had ${pp}`,
+    ],
+    mixed_conditional: [
+      `If ${cond.ifSubj} had ${pp}${cond.ifComp}`,
+      `If ${cond.ifSubj} had ${pp}`,
+      `had ${pp}`,
+    ],
   };
 
   return clauses[tenseId] || [`${subj} ${present}`, present];
@@ -286,11 +620,11 @@ function buildCoreClauseForTense(tenseId, subj, verb, is3rdSing) {
 function buildIncorrectSentenceForTense(tenseId, subj, verb, is3rdSing) {
   const correct = buildSentenceForTense(tenseId, subj, verb, is3rdSing);
   const ing = getIngForm(verb);
-  const { past, pp } = getIrregularForms(APP_DATA.verbsByBase, verb);
+  const { past } = getIrregularForms(APP_DATA.verbsByBase, verb);
   const present = getPresentSimpleForm(verb, is3rdSing, subj);
   const bePast = subj === 'I' || is3rdSing ? 'was' : 'were';
   const pastForm = verb === 'be' ? bePast : past;
-  const cond2Past = verb === 'be' ? 'were' : pastForm;
+  const cond = getConditionalContext(subj, verb, is3rdSing);
 
   let wrongPresent;
   if (verb === 'be') {
@@ -309,8 +643,8 @@ function buildIncorrectSentenceForTense(tenseId, subj, verb, is3rdSing) {
     : !validPastParticiples.has(verb)
       ? verb
       : getIngForm(verb);
-  const wrongCond1If = pastForm !== present ? pastForm : `will ${verb}`;
-  const wrongCond2If = present !== cond2Past ? present : `would ${verb}`;
+  const wrongCond1If = `will ${verb}`;
+  const wrongCond2If = `would ${verb}`;
 
   const incorrect = {
     present_simple: `${subj} ${wrongPresent} every day.`,
@@ -326,11 +660,11 @@ function buildIncorrectSentenceForTense(tenseId, subj, verb, is3rdSing) {
     future_continuous: `${subj} will ${ing} tomorrow evening.`,
     future_perfect: `${subj} will have ${wrongPastPerfectParticiple} by tomorrow.`,
     future_perfect_continuous: `${subj} will have ${ing} for two hours by then.`,
-    conditional_0: `If ${subj} ${wrongPresent}, ${subj} ${present}.`,
-    conditional_1: `If ${subj} ${wrongCond1If}, ${subj} will ${verb}.`,
-    conditional_2: `If ${subj} ${wrongCond2If}, ${subj} would ${verb}.`,
-    conditional_3: `If ${subj} ${pastForm}, ${subj} would have ${pp}.`,
-    mixed_conditional: `If ${subj} ${present}, ${subj} would ${verb}.`,
+    conditional_0: `If ${cond.ifSubj} ${wrongPresent}${cond.ifComp}, ${cond.resSubj} ${cond.resPres}.`,
+    conditional_1: `If ${cond.ifSubj} ${wrongCond1If}${cond.ifComp}, ${cond.resSubj} will ${cond.resBase}.`,
+    conditional_2: `If ${cond.ifSubj} ${wrongCond2If}${cond.ifComp}, ${cond.resSubj} would ${cond.resBase}.`,
+    conditional_3: `If ${cond.ifSubj} ${pastForm}${cond.ifComp}, ${cond.resSubj} would have ${cond.resPP}.`,
+    mixed_conditional: `If ${cond.ifSubj} ${present}${cond.ifComp}, ${cond.resSubj} would ${cond.resMixedBase}.`,
   };
 
   return incorrect[tenseId] === correct ? `${subj} ${ing} yesterday.` : incorrect[tenseId];
@@ -342,6 +676,7 @@ export function generateQCM(tense, subj, verb, is3rdSing, _difficulty, usedSente
 
   const correctForm = getConjugation(APP_DATA.verbsByBase, verb, tense.id, subj, is3rdSing);
   const aux = getAuxiliary(tense.id, subj, is3rdSing);
+  const cond = getConditionalContext(subj, verb, is3rdSing);
 
   // HYBRID ENGINE: Try curated rich templates first (70% probability)
   if (
@@ -369,22 +704,22 @@ export function generateQCM(tense, subj, verb, is3rdSing, _difficulty, usedSente
   // DYNAMIC GENERATION (Fallback)
   if (tense.id === 'conditional_0') {
     correctAnswer = getPresentSimpleForm(verb, is3rdSing, subj);
-    promptSentence = `If ${subj} ___, ${subj} ${correctAnswer}.`;
+    promptSentence = `If ${cond.ifSubj} ___${cond.ifComp}, ${cond.resSubj} ${cond.resPres}.`;
   } else if (tense.id === 'conditional_1') {
     correctAnswer = getPresentSimpleForm(verb, is3rdSing, subj);
-    promptSentence = `If ${subj} ___, ${subj} will ${verb}.`;
+    promptSentence = `If ${cond.ifSubj} ___${cond.ifComp}, ${cond.resSubj} will ${cond.resBase}.`;
   } else if (tense.id === 'conditional_2') {
     const { past: pastForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
     correctAnswer = verb === 'be' ? 'were' : pastForm;
-    promptSentence = `If ${subj} ___, ${subj} would ${verb}.`;
+    promptSentence = `If ${cond.ifSubj} ___${cond.ifComp}, ${cond.resSubj} would ${cond.resBase}.`;
   } else if (tense.id === 'conditional_3') {
     const { pp: ppForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
     correctAnswer = ppForm;
-    promptSentence = `If ${subj} had ___, ${subj} would have ${ppForm}.`;
+    promptSentence = `If ${cond.ifSubj} had ___${cond.ifComp}, ${cond.resSubj} would have ${cond.resPP}.`;
   } else if (tense.id === 'mixed_conditional') {
     const { pp: ppForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
     correctAnswer = ppForm;
-    promptSentence = `If ${subj} had ___, ${subj} would ${verb}.`;
+    promptSentence = `If ${cond.ifSubj} had ___${cond.ifComp}, ${cond.resSubj} would ${cond.resMixedBase}.`;
   } else if (
     tense.id.includes('perfect') ||
     tense.id.includes('continuous') ||
@@ -644,29 +979,34 @@ export function generateFill(tense, subj, verb, is3rdSing, usedSentences = null)
     fullSentence = `${subj} ___ (${verb}) for two hours by then.`;
     answer = `will have been ${getIngForm(verb)}`;
   } else if (tense.id === 'conditional_0') {
+    const cond = getConditionalContext(subj, verb, is3rdSing);
     const present = getPresentSimpleForm(verb, is3rdSing, subj);
-    fullSentence = `If ${subj} ___ (${verb}), ${subj} ${present}.`;
+    fullSentence = `If ${cond.ifSubj} ___ (${verb})${cond.ifComp}, ${cond.resSubj} ${cond.resPres}.`;
     answer = present;
   } else if (tense.id === 'conditional_1') {
+    const cond = getConditionalContext(subj, verb, is3rdSing);
     const present = getPresentSimpleForm(verb, is3rdSing, subj);
-    fullSentence = `If ${subj} ___ (${verb}), ${subj} will ${verb}.`;
+    fullSentence = `If ${cond.ifSubj} ___ (${verb})${cond.ifComp}, ${cond.resSubj} will ${cond.resBase}.`;
     answer = present;
   } else if (tense.id === 'conditional_2') {
+    const cond = getConditionalContext(subj, verb, is3rdSing);
     const { past: pastForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
     const actualPast = verb === 'be' ? 'were' : pastForm;
-    fullSentence = `If ${subj} ___ (${verb}), ${subj} would ${verb}.`;
+    fullSentence = `If ${cond.ifSubj} ___ (${verb})${cond.ifComp}, ${cond.resSubj} would ${cond.resBase}.`;
     answer = actualPast;
     if (verb !== 'be') {
       altAnswers.push(...allIrreg.past.slice(1));
     }
   } else if (tense.id === 'conditional_3') {
+    const cond = getConditionalContext(subj, verb, is3rdSing);
     const { pp: ppForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
-    fullSentence = `If ${subj} had ___ (${verb}), ${subj} would have ${ppForm}.`;
+    fullSentence = `If ${cond.ifSubj} had ___ (${verb})${cond.ifComp}, ${cond.resSubj} would have ${cond.resPP}.`;
     answer = ppForm;
     altAnswers.push(...allIrreg.pp.slice(1));
   } else if (tense.id === 'mixed_conditional') {
+    const cond = getConditionalContext(subj, verb, is3rdSing);
     const { pp: ppForm } = getIrregularForms(APP_DATA.verbsByBase, verb);
-    fullSentence = `If ${subj} had ___ (${verb}), ${subj} would ${verb}.`;
+    fullSentence = `If ${cond.ifSubj} had ___ (${verb})${cond.ifComp}, ${cond.resSubj} would ${cond.resMixedBase}.`;
     answer = ppForm;
     altAnswers.push(...allIrreg.pp.slice(1));
   } else {
@@ -698,7 +1038,10 @@ export function generateFill(tense, subj, verb, is3rdSing, usedSentences = null)
 export function generateTransform(tense, subj, verb, is3rdSing) {
   let affirmative, negative, question;
   let negCore, qCore;
-  const s = ['I', 'John', 'Sarah', 'Emma'].includes(subj) ? subj : subj.toLowerCase();
+  const s = toMidSentenceSubject(subj);
+  const cond = getConditionalContext(subj, verb, is3rdSing);
+  const resDo = cond.resIs3rd ? 'does' : 'do';
+  const resDoNeg = cond.resIs3rd ? "doesn't" : "don't";
   const ing = getIngForm(verb);
   const { past, pp } = getIrregularForms(APP_DATA.verbsByBase, verb);
   const present = getPresentSimpleForm(verb, is3rdSing, subj);
@@ -800,35 +1143,35 @@ export function generateTransform(tense, subj, verb, is3rdSing) {
   } else if (tense.id === 'conditional_0') {
     if (verb === 'be') {
       const bePresNeg = subj === 'I' ? 'am not' : is3rdSing ? "isn't" : "aren't";
-      negative = `If ${subj} ${bePresNeg}, ${subj} ${bePresNeg}.`;
-      question = `If ${subj} ${present}, ${beNowCap} ${s}?`;
+      negative = `If ${cond.ifSubj} ${bePresNeg}${cond.ifComp}, ${cond.resSubj} ${resDoNeg} ${cond.resBase}.`;
+      question = `If ${cond.ifSubj} ${present}${cond.ifComp}, ${resDo} ${cond.resSubj} ${cond.resBase}?`;
     } else {
-      negative = `If ${subj} ${is3rdSing ? "doesn't" : "don't"} ${verb}, ${subj} ${is3rdSing ? "doesn't" : "don't"} ${verb}.`;
-      question = `If ${subj} ${present}, ${is3rdSing ? 'Does' : 'Do'} ${s} ${verb}?`;
+      negative = `If ${cond.ifSubj} ${is3rdSing ? "doesn't" : "don't"} ${verb}${cond.ifComp}, ${cond.resSubj} ${resDoNeg} ${cond.resBase}.`;
+      question = `If ${cond.ifSubj} ${present}${cond.ifComp}, ${resDo} ${cond.resSubj} ${cond.resBase}?`;
     }
   } else if (tense.id === 'conditional_1') {
     if (verb === 'be') {
       const bePresNeg = subj === 'I' ? 'am not' : is3rdSing ? "isn't" : "aren't";
-      negative = `If ${subj} ${bePresNeg}, ${subj} won't be.`;
-      question = `If ${subj} ${present}, will ${s} be?`;
+      negative = `If ${cond.ifSubj} ${bePresNeg}${cond.ifComp}, ${cond.resSubj} won't ${cond.resBase}.`;
+      question = `If ${cond.ifSubj} ${present}${cond.ifComp}, will ${cond.resSubj} ${cond.resBase}?`;
     } else {
-      negative = `If ${subj} ${is3rdSing ? "doesn't" : "don't"} ${verb}, ${subj} won't ${verb}.`;
-      question = `If ${subj} ${present}, will ${s} ${verb}?`;
+      negative = `If ${cond.ifSubj} ${is3rdSing ? "doesn't" : "don't"} ${verb}${cond.ifComp}, ${cond.resSubj} won't ${cond.resBase}.`;
+      question = `If ${cond.ifSubj} ${present}${cond.ifComp}, will ${cond.resSubj} ${cond.resBase}?`;
     }
   } else if (tense.id === 'conditional_2') {
     if (verb === 'be') {
-      negative = `If ${subj} weren't, ${subj} wouldn't be.`;
-      question = `If ${subj} were, would ${s} be?`;
+      negative = `If ${cond.ifSubj} weren't${cond.ifComp}, ${cond.resSubj} wouldn't ${cond.resBase}.`;
+      question = `If ${cond.ifSubj} were${cond.ifComp}, would ${cond.resSubj} ${cond.resBase}?`;
     } else {
-      negative = `If ${subj} didn't ${verb}, ${subj} wouldn't ${verb}.`;
-      question = `If ${subj} ${pastForm}, would ${s} ${verb}?`;
+      negative = `If ${cond.ifSubj} didn't ${verb}${cond.ifComp}, ${cond.resSubj} wouldn't ${cond.resBase}.`;
+      question = `If ${cond.ifSubj} ${pastForm}${cond.ifComp}, would ${cond.resSubj} ${cond.resBase}?`;
     }
   } else if (tense.id === 'conditional_3') {
-    negative = `If ${subj} hadn't ${pp}, ${subj} wouldn't have ${pp}.`;
-    question = `If ${subj} had ${pp}, would ${s} have ${pp}?`;
+    negative = `If ${cond.ifSubj} hadn't ${pp}${cond.ifComp}, ${cond.resSubj} wouldn't have ${cond.resPP}.`;
+    question = `If ${cond.ifSubj} had ${pp}${cond.ifComp}, would ${cond.resSubj} have ${cond.resPP}?`;
   } else if (tense.id === 'mixed_conditional') {
-    negative = `If ${subj} hadn't ${pp}, ${subj} wouldn't ${verb}.`;
-    question = `If ${subj} had ${pp}, would ${s} ${verb}?`;
+    negative = `If ${cond.ifSubj} hadn't ${pp}${cond.ifComp}, ${cond.resSubj} wouldn't ${cond.resMixedBase}.`;
+    question = `If ${cond.ifSubj} had ${pp}${cond.ifComp}, would ${cond.resSubj} ${cond.resMixedBase}?`;
   } else {
     negative = `${subj} didn't ${verb}.`;
     question = `Did ${s} ${verb}?`;
@@ -889,7 +1232,7 @@ export function generateCorrection(tense, subj, verb, is3rdSing, usedSentences =
     answer: correctSentence,
     acceptedAnswers: expandDualParticipleAnswers([correctSentence, ...coreClauses], tense.id, verb),
     tenseId: tense.id,
-    explanation: `La phrase correcte au ${tense.nameFR} est : "${correctSentence}"`,
+    explanation: `La phrase correcte ${formatAtTenseFR(tense.nameFR)} est : "${correctSentence}"`,
   };
 }
 
@@ -901,7 +1244,7 @@ export function generateTranslation(tense, subj, verb, is3rdSing, usedSentences 
   ) {
     const templates = APP_DATA.exerciseTemplates[tense.id].translation;
     const formatTranslation = (item) =>
-      `Traduisez en anglais en utilisant le temps ${tense.nameFR} :\n« ${item.fr} » (${item.hint})`;
+      `Traduisez en anglais en utilisant ${formatUsingTenseFR(tense.nameFR)} :\n« ${item.fr} » (${item.hint})`;
     const tpl = pickTemplate(templates, usedSentences, formatTranslation);
     if (tpl) {
       return {
@@ -920,11 +1263,11 @@ export function generateTranslation(tense, subj, verb, is3rdSing, usedSentences 
 
   return {
     type: 'translation',
-    sentence: `Traduisez en anglais en utilisant le temps ${tense.nameFR} :\n"${subj} / ${verb}"`,
+    sentence: `Traduisez en anglais en utilisant ${formatUsingTenseFR(tense.nameFR)} :\n"${subj} / ${verb}"`,
     answer,
     acceptedAnswers: expandDualParticipleAnswers([answer, ...coreClauses], tense.id, verb),
     tenseId: tense.id,
-    explanation: `La traduction correcte au ${tense.nameFR} est : "${answer}"`,
+    explanation: `La traduction correcte ${formatAtTenseFR(tense.nameFR)} est : "${answer}"`,
   };
 }
 
@@ -937,13 +1280,18 @@ export function generateSingleQuestion(
   usedSentences = null,
   attemptOffset = 0,
 ) {
-  const eligibleVerbs = tense?.id?.includes('continuous')
+  const subjIndex = (Math.floor(Math.random() * subjects.length) + attemptOffset) % subjects.length;
+  const subj = subjects[subjIndex];
+  const continuousFiltered = tense?.id?.includes('continuous')
     ? verbs.filter((v) => !STATIVE_VERBS.has(v))
     : verbs;
+  const humanFiltered =
+    String(subj || '').toLowerCase() !== 'it'
+      ? continuousFiltered.filter((v) => !IMPERSONAL_ONLY_VERBS.has(v))
+      : continuousFiltered;
+  const eligibleVerbs = humanFiltered.length > 0 ? humanFiltered : continuousFiltered;
   const verbPool = eligibleVerbs.length > 0 ? eligibleVerbs : GENERATOR_REGULAR_VERBS;
-  const subjIndex = (Math.floor(Math.random() * subjects.length) + attemptOffset) % subjects.length;
   const verbIndex = (Math.floor(Math.random() * verbPool.length) + attemptOffset) % verbPool.length;
-  const subj = subjects[subjIndex];
   const verb = verbPool[verbIndex];
   const is3rdSing = !NON_3RD_SING_SUBJECTS.has(subj);
 

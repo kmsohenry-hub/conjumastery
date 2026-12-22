@@ -3,6 +3,7 @@ import { State } from '../../core/state/State.js';
 import { escapeHtml } from '../../core/security.js';
 import { openTenseModal } from './lessons.js';
 import { UNLOCK_THRESHOLD, isTenseUnlocked } from '../../core/progression.js';
+import { truncateText } from '../utils/format.js';
 
 export { openTenseModal };
 
@@ -42,16 +43,41 @@ export function showTenseCategory(category, tabEl) {
         const unlocked = isTenseUnlocked(State?.data, t.id, APP_DATA.modules);
         const stats = State?.data?.tenseStats?.[t.id];
         const acc = stats?.total > 0 ? Math.round((stats.correct / stats.total) * 100) : null;
+        const statusTagClass = !unlocked
+          ? 'tag-locked'
+          : acc === null || acc >= UNLOCK_THRESHOLD
+            ? 'tag-green'
+            : acc >= 50
+              ? 'tag-orange'
+              : 'tag-pink';
+        const statusTagLabel = !unlocked
+          ? `🔒 ${UNLOCK_THRESHOLD}% requis`
+          : acc === null
+            ? '🔓 Débloqué'
+            : acc >= UNLOCK_THRESHOLD
+              ? `✓ ${acc}%`
+              : acc >= 50
+                ? `📊 ${acc}%`
+                : `⚠️ ${acc}%`;
+        const icon = !unlocked
+          ? '🔒'
+          : t.level === 'beginner'
+            ? '🌱'
+            : t.level === 'intermediate'
+              ? '🌿'
+              : t.level === 'expert'
+                ? '🏔️'
+                : '🌳';
         return `
       <div class="lesson-card ${!unlocked ? 'locked' : ''}">
         <div class="lesson-card-trigger" data-action="open-tense-modal" data-tense-id="${escapeHtml(t.id)}" ${!unlocked ? 'data-locked="true" aria-disabled="true"' : ''} role="button" tabindex="0">
-          <div class="lesson-icon" style="background:var(--primary-soft);color:var(--primary)">${!unlocked ? '🔒' : t.level === 'beginner' ? '🌱' : t.level === 'intermediate' ? '🌿' : '🌳'}</div>
+          <div class="lesson-icon" style="background:var(--primary-soft);color:var(--primary)">${icon}</div>
           <div class="lesson-info">
             <div class="lesson-title">${escapeHtml(t.nameFR)}</div>
-            <div class="lesson-desc">${escapeHtml((t.explanation || '').substring(0, 120))}...</div>
+            <div class="lesson-desc">${escapeHtml(truncateText(t.explanation || '', 120))}</div>
             <div class="lesson-meta">
               <span class="tag tag-blue">${escapeHtml(t.name || '')}</span>
-              <span class="tag ${unlocked ? 'tag-green' : 'tag-locked'}">${unlocked ? (acc !== null ? `✓ ${acc}%` : '🔓 Débloqué') : `🔒 ${UNLOCK_THRESHOLD}% requis`}</span>
+              <span class="tag ${statusTagClass}">${statusTagLabel}</span>
               <span><code>${escapeHtml(t.structure)}</code></span>
             </div>
           </div>

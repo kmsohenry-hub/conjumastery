@@ -177,5 +177,48 @@ describe('tenses page', () => {
     showComparison('past');
     const compCards = [...document.querySelectorAll('#comparisonContent .card')];
     expect(compCards.every((c) => c.getAttribute('data-locked') === 'true')).toBe(true);
+
+    // Low accuracy on an unlocked tense renders a warning badge instead of green ✓, and future descriptions never end in ....
+    State.data.completedLessons = [
+      'l_present_simple',
+      'l_present_continuous',
+      'l_past_simple',
+      'l_future_will',
+      'l_future_going_to',
+      'l_present_perfect',
+      'l_past_continuous',
+      'l_zero_cond',
+      'l_first_cond',
+      'l_second_cond',
+      'l_present_perfect_cont',
+      'l_past_perfect',
+      'l_past_perfect_cont',
+      'l_third_cond',
+      'l_mixed_cond',
+      'l_future_continuous',
+      'l_future_perfect',
+      'l_future_perfect_cont',
+    ];
+    State.data.tenseStats.future_continuous = { correct: 3, total: 5 }; // 60%
+    State.data.tenseStats.future_perfect_continuous = { correct: 1, total: 6 }; // 17%
+    showTenseCategory('future');
+    const fcCard = [...document.querySelectorAll('#tenseContent .lesson-card')].find(
+      (c) => c.querySelector('.lesson-card-trigger')?.dataset.tenseId === 'future_continuous',
+    );
+    expect(fcCard.textContent).toContain('📊 60%');
+    expect(fcCard.querySelector('.tag-orange')).not.toBeNull();
+
+    const fpcCard = [...document.querySelectorAll('#tenseContent .lesson-card')].find(
+      (c) =>
+        c.querySelector('.lesson-card-trigger')?.dataset.tenseId === 'future_perfect_continuous',
+    );
+    expect(fpcCard.textContent).toContain('Future Perfect Continuous');
+    expect(fpcCard.textContent).toContain('🏔️');
+    expect(fpcCard.textContent).toContain('⚠️ 17%');
+    expect(fpcCard.querySelector('.tag-pink')).not.toBeNull();
+    expect(document.getElementById('tenseContent').textContent).not.toContain('....');
+
+    showTenseCategory('perfect');
+    expect(document.getElementById('tenseContent').textContent).toContain('🌳');
   });
 });

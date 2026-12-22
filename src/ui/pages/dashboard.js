@@ -2,6 +2,7 @@ import { escapeHtml } from '../../core/security.js';
 import { State } from '../../core/state/State.js';
 import { APP_DATA } from '../../data/index.js';
 import { getLessonProgress } from '../../core/progression.js';
+import { formatChartTopicLabel, formatRevisionPriorityLabel } from '../utils/format.js';
 
 export function renderDashboard() {
   const d = State.data;
@@ -69,7 +70,7 @@ export function renderDashboardRevisionQueue(queue) {
           <div class="ri-meta">Prochaine révision : maintenant • ${escapeHtml(String(q.interval))}min d'intervalle</div>
         </div>
         <span class="ri-priority ${q.errors > 3 ? 'priority-high' : q.errors > 1 ? 'priority-medium' : 'priority-low'}">
-          ${q.errors > 3 ? 'Urgent' : q.errors > 1 ? 'Moyen' : 'Faible'}
+          ${formatRevisionPriorityLabel(q.errors)}
         </span>
       </div>`;
       })
@@ -126,13 +127,7 @@ export function renderDashboardChart() {
 
     const barLabel = document.createElement('div');
     barLabel.className = 'bar-label';
-    const cleanLabel = t.nameFR
-      .replace(/\s*\([^)]*\)/, '')
-      .replace(/Continuous/gi, 'Cont.')
-      .replace(/continu/gi, 'cont.')
-      .replace(/Perfect/gi, 'Perf.')
-      .trim();
-    barLabel.textContent = cleanLabel;
+    barLabel.textContent = formatChartTopicLabel(t);
     barLabel.title = t.nameFR;
 
     barItem.appendChild(barValue);

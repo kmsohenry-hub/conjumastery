@@ -2,13 +2,17 @@ import { describe, expect, test, vi } from 'vitest';
 import { APP_DATA } from '../../../../src/data/index.js';
 import {
   buildFillAcceptedAnswers,
+  formatAtTenseFR,
+  formatUsingTenseFR,
   generateCorrection,
   generateQuestions,
   generateQCM,
+  generateSingleQuestion,
   generateTransform,
   generateFill,
   generatePassiveQuestion,
   generateReportedQuestion,
+  toMidSentenceSubject,
 } from '../../../../src/core/exercises/generator.js';
 import { answerMatches } from '../../../../src/core/exercises/validation.js';
 
@@ -123,7 +127,7 @@ describe('generator core distribution', () => {
         true,
         'intermediate',
       );
-      expect(cond0.sentence).toBe('If He ___, He works.');
+      expect(cond0.sentence).toBe('If he ___ hard, he arrives on time.');
 
       const cond3 = generateQCM(
         APP_DATA.tensesById.conditional_3,
@@ -132,7 +136,7 @@ describe('generator core distribution', () => {
         true,
         'intermediate',
       );
-      expect(cond3.sentence).toBe('If He had ___, He would have worked.');
+      expect(cond3.sentence).toBe('If he had ___ hard, he would have arrived on time.');
 
       const myParentsBe = generateQCM(
         APP_DATA.tensesById.present_simple,
@@ -269,9 +273,126 @@ describe('generator core distribution', () => {
       const corrBear = generateCorrection(APP_DATA.tensesById.conditional_3, 'She', 'bear', true);
       expect(
         [corrBear.answer, ...corrBear.acceptedAnswers].some((a) =>
-          answerMatches('If She had born, She would have born.', a),
+          answerMatches('If she had born the cost', a),
         ),
       ).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('dynamic conditionals lowercase non-proper subjects, avoid tautological verb repetition, and use grammatical French prepositions', () => {
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99);
+      const lent = generateCorrection(APP_DATA.tensesById.conditional_2, 'I', 'lend', false);
+      expect(lent.answer).not.toContain('would lend');
+      expect(lent.answer).toMatch(/^If I lent a hand, I would /);
+
+      const teacherNeg = (() => {
+        Math.random.mockReturnValue(0);
+        return generateTransform(APP_DATA.tensesById.conditional_2, 'The teacher', 'catch', true);
+      })();
+      expect(teacherNeg.answer).toMatch(/^If the teacher didn't catch the train, they wouldn't /);
+      expect(teacherNeg.answer).not.toContain('The teacher');
+      expect(teacherNeg.answer).not.toContain("wouldn't catch");
+
+      Math.random.mockReturnValue(0.99);
+      const mixedRing = generateCorrection(
+        APP_DATA.tensesById.mixed_conditional,
+        'She',
+        'ring',
+        true,
+      );
+      expect(mixedRing.sentence).not.toContain('If She');
+      expect(mixedRing.explanation).toContain('aux Conditionnels mixtes');
+      expect(mixedRing.explanation).not.toContain('au Conditionnels mixtes');
+
+      const parentsCond3 = generateCorrection(
+        APP_DATA.tensesById.conditional_3,
+        'My parents',
+        'ring',
+        false,
+      );
+      expect(parentsCond3.answer).toMatch(/^If my parents had rung ahead, they would have /);
+      expect(parentsCond3.answer).not.toContain('would have rung');
+
+      const johnLeap = generateQCM(
+        APP_DATA.tensesById.conditional_1,
+        'John',
+        'leap',
+        true,
+        'advanced',
+      );
+      expect(johnLeap.sentence).toMatch(/^If John ___ forward, he will /);
+      expect(johnLeap.sentence).not.toContain('will leap');
+
+      // Edge branches: empty/I/It/Sarah/custom proper name, mishap verbs, unknown verb fallback
+      expect(toMidSentenceSubject('')).toBe('');
+      expect(toMidSentenceSubject(null)).toBe('');
+      expect(toMidSentenceSubject('I')).toBe('I');
+      expect(toMidSentenceSubject('The children')).toBe('the children');
+      expect(toMidSentenceSubject('Alice')).toBe('Alice');
+
+      expect(formatAtTenseFR('Conditionnels mixtes')).toBe('aux Conditionnels mixtes');
+      expect(formatAtTenseFR('Voix Passive')).toBe('à la Voix Passive');
+      expect(formatAtTenseFR('Présent simple')).toBe('au Présent simple');
+      expect(formatAtTenseFR(null)).toBe('au ');
+      expect(formatUsingTenseFR('Conditionnels mixtes')).toBe('les Conditionnels mixtes');
+      expect(formatUsingTenseFR('Voix Passive')).toBe('la Voix Passive');
+      expect(formatUsingTenseFR('Présent simple')).toBe('le temps Présent simple');
+      expect(formatUsingTenseFR(null)).toBe('le temps ');
+
+      const itFreeze = generateCorrection(APP_DATA.tensesById.conditional_0, 'It', 'freeze', true);
+      expect(itFreeze.answer).toMatch(/^If it freezes solid, it (?:faces a delay|regrets it)\.$/);
+
+      const aliceCustomVerb = generateFill(
+        APP_DATA.tensesById.conditional_1,
+        'Alice',
+        'collaborate',
+        true,
+      );
+      expect(aliceCustomVerb.sentence).toMatch(
+        /^If Alice ___ \(collaborate\) on time, Alice will /,
+      );
+
+      const sarahForget = generateCorrection(
+        APP_DATA.tensesById.conditional_2,
+        'Sarah',
+        'forget',
+        true,
+      );
+      expect(sarahForget.answer).toMatch(
+        /^If Sarah forgot the key, she would (?:face a delay|regret it)\.$/,
+      );
+
+      // Impersonal-only verbs are filtered for human subjects when action verbs exist
+      const humanFiltered = generateSingleQuestion(
+        'fill',
+        APP_DATA.tensesById.past_simple,
+        ['She'],
+        ['cost', 'stink', 'work'],
+        'intermediate',
+      );
+      expect(humanFiltered.sentence).toContain('(work)');
+
+      const itAllowed = generateSingleQuestion(
+        'fill',
+        APP_DATA.tensesById.past_simple,
+        ['It'],
+        ['cost'],
+        'intermediate',
+      );
+      expect(itAllowed.sentence).toContain('(cost)');
+
+      const fallbackPool = generateSingleQuestion(
+        'fill',
+        APP_DATA.tensesById.past_simple,
+        ['She'],
+        ['cost'],
+        'intermediate',
+      );
+      expect(fallbackPool.sentence).toContain('(cost)');
     } finally {
       spy.mockRestore();
     }

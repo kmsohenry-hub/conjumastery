@@ -1,6 +1,7 @@
 import { escapeHtml } from '../../core/security.js';
 import { State } from '../../core/state/State.js';
 import { APP_DATA } from '../../data/index.js';
+import { formatChartTopicLabel } from '../utils/format.js';
 
 export function renderStats() {
   const d = State.data;
@@ -30,7 +31,7 @@ export function renderStats() {
         return `<div class="bar-item">
         <div class="bar-value">${accuracy}%</div>
         <div class="bar" style="height:${height}%;background:${color}"></div>
-        <div class="bar-label" title="${escapeHtml(t.nameFR)}">${escapeHtml(t.nameFR.split(' ')[0])}</div>
+        <div class="bar-label" title="${escapeHtml(t.nameFR)}">${escapeHtml(formatChartTopicLabel(t))}</div>
       </div>`;
       })
       .join('');

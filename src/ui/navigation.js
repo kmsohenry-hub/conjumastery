@@ -252,6 +252,11 @@ export function navigateTo(page, { updateHistory = true, moduleIndex, notFound =
     updateDocumentMetadata(route);
   }
 
+  const revisionBadge = document.getElementById('revisionBadge');
+  if (revisionBadge && typeof State?.getReviewQueue === 'function') {
+    revisionBadge.textContent = State.getReviewQueue().length;
+  }
+
   // Render page content
   switch (page) {
     case 'dashboard':

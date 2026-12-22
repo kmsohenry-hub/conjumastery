@@ -2,6 +2,7 @@ import { escapeHtml } from '../../core/security.js';
 import { State } from '../../core/state/State.js';
 import { APP_DATA } from '../../data/index.js';
 import { isTenseUnlocked } from '../../core/progression.js';
+import { truncateText } from '../utils/format.js';
 
 export function renderFavorites() {
   const container = document.getElementById('favoritesContent');
@@ -35,7 +36,7 @@ export function renderFavorites() {
             <div class="lesson-icon" style="background:var(--primary-soft);color:var(--primary)">${!unlocked ? '🔒' : '📖'}</div>
             <div class="lesson-info">
               <div class="lesson-title">${escapeHtml(tense.nameFR)}</div>
-              <div class="lesson-desc">${escapeHtml((tense.explanation || '').substring(0, 80))}...</div>
+              <div class="lesson-desc">${escapeHtml(truncateText(tense.explanation || '', 80))}</div>
             </div>
           </div>
           <button type="button" class="fav-btn active" data-action="toggle-fav" data-fav-id="${escapeHtml(f)}" aria-label="Favori">★</button>

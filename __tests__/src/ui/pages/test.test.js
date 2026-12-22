@@ -206,6 +206,7 @@ describe('test mode', () => {
     renderTestQuestion();
     validateTestAnswer();
     expect(engine.answered).toBe(false);
+    expect(showToast).toHaveBeenCalledWith('Sélectionnez une réponse avant de valider.', 'warning');
     expect(state.recordAnswer).not.toHaveBeenCalled();
   });
 
@@ -312,21 +313,22 @@ describe('test mode', () => {
     input.value = '   ';
     validateTestAnswer();
     expect(engine.answered).toBe(false);
+    expect(showToast).toHaveBeenCalledWith('Saisissez une réponse avant de valider.', 'warning');
     input.value = 'works';
     validateTestAnswer();
     validateTestAnswer();
     expect(state.recordAnswer).toHaveBeenCalledTimes(1);
   });
 
-  it('advances when questions remain and finishes otherwise', () => {
+  it('advances when questions remain and finishes otherwise without double-ellipsis truncation', () => {
     const q = {
       type: 'qcm',
       tenseId: 'past_simple',
-      sentence: 'He ___.',
+      sentence: 'He ran yesterday.',
       options: ['ran', 'run'],
       correct: 0,
     };
-    engine.questions = [{ ...q, sentence: 'First' }, q];
+    engine.questions = [{ ...q, sentence: 'First.' }, q];
     engine.currentIndex = 1;
     engine.getCurrent.mockReturnValue(q);
     engine.next.mockReturnValue(true);
@@ -336,6 +338,7 @@ describe('test mode', () => {
     engine.next.mockReturnValue(false);
     nextTestQuestion();
     expect(document.getElementById('testResults').style.display).toBe('block');
+    expect(document.getElementById('testResults').textContent).not.toContain('....');
   });
 
   it.each([
