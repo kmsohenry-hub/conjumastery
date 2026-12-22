@@ -1,16 +1,21 @@
 import { APP_DATA } from '../data/index.js';
 
 export const UNLOCK_THRESHOLD = 75;
+export const MIN_MASTERY_ATTEMPTS = 4;
 
 /**
  * Returns the flat, difficulty-graduated sequence of lessons across all modules,
  * starting with Present Simple (index 0).
  */
 export function getOrderedLessons(modules = APP_DATA.modules) {
-  if (!Array.isArray(modules)) return [];
+  if (!Array.isArray(modules)) {
+    return [];
+  }
   const ordered = [];
   modules.forEach((mod) => {
-    if (!Array.isArray(mod?.lessons)) return;
+    if (!Array.isArray(mod?.lessons)) {
+      return;
+    }
     mod.lessons.forEach((lesson) => {
       ordered.push({
         ...lesson,
@@ -25,8 +30,12 @@ export function getOrderedLessons(modules = APP_DATA.modules) {
 }
 
 function getLessonTopicId(lesson) {
-  if (!lesson) return null;
-  if (lesson.tenseId) return lesson.tenseId;
+  if (!lesson) {
+    return null;
+  }
+  if (lesson.tenseId) {
+    return lesson.tenseId;
+  }
   const specialTopics = APP_DATA.specialTopicsById || {};
   for (const topic of Object.values(specialTopics)) {
     if (topic.lessonId === lesson.id) {
@@ -37,7 +46,7 @@ function getLessonTopicId(lesson) {
 }
 
 /**
- * Computes the user's progress and mastery status (threshold: 75%) for a lesson.
+ * Computes the user's progress and mastery status (threshold: 75% over >= 4 attempts) for a lesson.
  */
 export function getLessonProgress(stateData, lesson) {
   if (!lesson) {
@@ -55,7 +64,8 @@ export function getLessonProgress(stateData, lesson) {
   const rawAccuracy =
     attempts > 0 ? Math.min(100, Math.max(0, Math.round((correct / attempts) * 100))) : 0;
   const accuracy = isCompleted ? Math.max(rawAccuracy, 100) : rawAccuracy;
-  const isMastered = isCompleted || (attempts > 0 && rawAccuracy >= UNLOCK_THRESHOLD);
+  const isMastered =
+    isCompleted || (attempts >= MIN_MASTERY_ATTEMPTS && rawAccuracy >= UNLOCK_THRESHOLD);
 
   return {
     isCompleted,

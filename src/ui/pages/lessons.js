@@ -3,6 +3,7 @@ import { escapeHtml } from '../../core/security.js';
 import { State } from '../../core/state/State.js';
 import { openModal } from '../navigation.js';
 import {
+  MIN_MASTERY_ATTEMPTS,
   UNLOCK_THRESHOLD,
   getLessonProgress,
   getPreviousLesson,
@@ -33,6 +34,7 @@ const LEVEL_LABELS = {
   beginner: 'Débutant',
   intermediate: 'Intermédiaire',
   advanced: 'Avancé',
+  expert: 'Expert',
 };
 
 export function showModule(index, btn) {
@@ -61,6 +63,12 @@ export function showModule(index, btn) {
           const fillWidth = isDone ? 100 : unlocked ? progress.rawAccuracy : 0;
           const rawLevel = l.level || mod.level || '';
           const levelLabel = LEVEL_LABELS[rawLevel] || rawLevel || 'Débloqué';
+          const progressNote =
+            unlocked && !isDone && progress.attempts > 0
+              ? progress.attempts < MIN_MASTERY_ATTEMPTS
+                ? `<p class="lesson-prereq">Progression : <strong>${progress.rawAccuracy}%</strong> (${progress.attempts}/${MIN_MASTERY_ATTEMPTS} essais min. • ${UNLOCK_THRESHOLD}% requis)</p>`
+                : `<p class="lesson-prereq">Progression : <strong>${progress.rawAccuracy}%</strong> / ${UNLOCK_THRESHOLD}% requis</p>`
+              : '';
 
           return `
         <div class="card lesson-card ${isDone ? 'completed' : ''} ${!unlocked ? 'locked' : ''}" role="button" tabindex="0" data-action="open-lesson" data-lesson-id="${escapeHtml(l.id)}" data-tense-id="${escapeHtml(l.tenseId || '')}" ${!unlocked ? 'data-locked="true" aria-disabled="true"' : ''}>
@@ -74,9 +82,7 @@ export function showModule(index, btn) {
           ${
             !unlocked && prevLesson
               ? `<p class="lesson-prereq">🎯 ${UNLOCK_THRESHOLD}% requis : <strong>${escapeHtml(prevLesson.title)}</strong></p>`
-              : unlocked && !isDone && progress.attempts > 0
-                ? `<p class="lesson-prereq">Progression : <strong>${progress.rawAccuracy}%</strong> / ${UNLOCK_THRESHOLD}% requis</p>`
-                : ''
+              : progressNote
           }
           <div class="progress-bar" style="margin-top:12px">
             <div class="fill" style="width:${fillWidth}%"></div>

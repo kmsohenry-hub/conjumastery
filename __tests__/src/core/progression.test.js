@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { APP_DATA } from '../../../src/data/index.js';
 import {
+  MIN_MASTERY_ATTEMPTS,
   UNLOCK_THRESHOLD,
   getLessonProgress,
   getOrderedLessons,
@@ -11,8 +12,9 @@ import {
 } from '../../../src/core/progression.js';
 
 describe('progression (75% sequential unlocking engine)', () => {
-  it('sets the global unlock threshold to 75%', () => {
+  it('sets the global unlock threshold to 75% and minimum mastery attempts to 4', () => {
     expect(UNLOCK_THRESHOLD).toBe(75);
+    expect(MIN_MASTERY_ATTEMPTS).toBe(4);
   });
 
   it('orders all 20 lessons starting with Present Simple (l_present_simple)', () => {
@@ -45,7 +47,20 @@ describe('progression (75% sequential unlocking engine)', () => {
     expect(getUnlockedTenseIds(emptyState)).toEqual(['present_simple']);
   });
 
-  it('keeps the next lesson locked at 74% accuracy and unlocks it at 75% accuracy', () => {
+  it('does not prematurely unlock the next lesson after only 1 to 3 attempts at 100%', () => {
+    for (const total of [1, 2, 3]) {
+      const earlyState = {
+        completedLessons: [],
+        tenseStats: {
+          present_simple: { correct: total, total },
+        },
+      };
+      expect(isLessonUnlocked(earlyState, 'l_present_continuous')).toBe(false);
+      expect(isTenseUnlocked(earlyState, 'present_continuous')).toBe(false);
+    }
+  });
+
+  it('keeps the next lesson locked at 74% accuracy and unlocks it at 75% accuracy with >= 4 attempts', () => {
     const stateAt74 = {
       completedLessons: [],
       tenseStats: {

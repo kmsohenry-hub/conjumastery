@@ -504,6 +504,10 @@ code {
   transform: translateY(-2px);
 }
 
+.mode-card:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .mode-icon {
   width: 44px;
   height: 44px;
@@ -724,6 +728,7 @@ code {
 
 .tag-pink,
 .level-advanced,
+.level-expert,
 .priority-high {
   background: rgba(190, 18, 60, 0.09);
   color: var(--danger);
@@ -1438,20 +1443,26 @@ code {
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  height: 176px;
-  padding: 12px 4px 4px;
+  height: 184px;
+  padding: 12px 4px 8px;
   border-bottom: 1px solid var(--border);
+  overflow-x: auto;
 }
 
 .bar-item {
-  flex: 1;
+  flex: 1 0 58px;
   height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
-  min-width: 0;
+  min-width: 58px;
+}
+
+#statsChart .bar-item {
+  flex: 1 0 74px;
+  min-width: 74px;
 }
 
 .bar {

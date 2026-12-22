@@ -149,7 +149,7 @@ export const modules = [
   {
     id: 'mod_expert',
     name: 'Expert',
-    level: 'advanced',
+    level: 'expert',
     icon: '🏔️',
     color: 'var(--danger)',
     lessons: [

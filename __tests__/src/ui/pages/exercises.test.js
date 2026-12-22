@@ -388,7 +388,8 @@ describe('exercises page', () => {
     expect(state.completeLesson).toHaveBeenCalledTimes(expectedCalls);
   });
 
-  it('starts a valid lesson asynchronously and guards an invalid id', () => {
+  it('starts a valid lesson asynchronously with its real module difficulty and guards an invalid id', () => {
+    document.body.innerHTML += '<span id="exDifficulty"></span>';
     startExerciseForLesson('nonexistent');
     expect(engine.start).not.toHaveBeenCalled();
     startExerciseForLesson('l_past_simple');
@@ -397,24 +398,74 @@ describe('exercises page', () => {
     expect(engine.start).toHaveBeenCalledWith(
       'mixed',
       ['past_simple'],
-      'intermediate',
+      'beginner',
       20,
       'l_past_simple',
       false,
     );
+    expect(document.getElementById('exDifficulty').textContent).toBe('Débutant');
+
+    startExerciseForLesson('l_reported');
+    vi.advanceTimersByTime(100);
+    expect(engine.start).toHaveBeenLastCalledWith(
+      'mixed',
+      [],
+      'expert',
+      15,
+      'l_reported',
+      false,
+    );
+    expect(document.getElementById('exDifficulty').textContent).toBe('Expert');
   });
 
-  it('starts a tense-focused session asynchronously', () => {
+  it('starts a tense-focused session asynchronously using the tense level', () => {
     startExerciseForTense('future_will');
     vi.advanceTimersByTime(100);
     expect(navigateTo).toHaveBeenCalledWith('exercises');
     expect(engine.start).toHaveBeenCalledWith(
       'mixed',
       ['future_will'],
-      'intermediate',
+      'beginner',
       10,
       null,
       false,
+    );
+  });
+
+  it('shows warning feedback on empty QCM/text validation, blurs mode-card focus, and tailors finish threshold notes to context', () => {
+    const modeCard = document.createElement('div');
+    modeCard.className = 'mode-card active';
+    modeCard.tabIndex = 0;
+    document.getElementById('exerciseModeSelector').appendChild(modeCard);
+    modeCard.focus();
+
+    const q = {
+      type: 'qcm',
+      tenseId: 'present_simple',
+      sentence: 'He ___.',
+      options: ['runs', 'run'],
+      correct: 0,
+    };
+    engine.getCurrent.mockReturnValue(q);
+    startExercise('qcm');
+    expect(modeCard.classList.contains('active')).toBe(false);
+    expect(document.activeElement).not.toBe(modeCard);
+
+    validateExercise();
+    expect(document.getElementById('toastContainer')?.textContent).toContain(
+      'Sélectionnez une réponse',
+    );
+
+    // Free QCM summary does not mention unlocking next course
+    engine.getProgress.mockReturnValue({ current: 10, total: 10, score: 5 });
+    engine.currentLessonId = null;
+    engine.isRevision = false;
+    finishExercise();
+    expect(document.getElementById('exerciseQuestionContainer').textContent).toContain(
+      'Entraînement libre terminé',
+    );
+    expect(document.getElementById('exerciseQuestionContainer').textContent).not.toContain(
+      'débloquer le cours suivant',
     );
   });
 

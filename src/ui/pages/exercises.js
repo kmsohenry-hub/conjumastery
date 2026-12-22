@@ -5,7 +5,8 @@ import { State } from '../../core/state/State.js';
 import { APP_DATA } from '../../data/index.js';
 import { escapeHtml, sanitizeInput } from '../../core/security.js';
 import { launchConfetti } from '../utils/confetti.js';
-import { UNLOCK_THRESHOLD } from '../../core/progression.js';
+import { showToast } from '../utils/toast.js';
+import { UNLOCK_THRESHOLD, getOrderedLessons } from '../../core/progression.js';
 
 let selectedOptionIndex = -1;
 let currentOptionButtons = [];
@@ -23,14 +24,37 @@ function clearPendingExerciseTimer() {
   }
 }
 
+function clearModeCardFocusState() {
+  const selector = document.getElementById('exerciseModeSelector');
+  if (!selector) {
+    return;
+  }
+  if (typeof selector.querySelectorAll === 'function') {
+    selector.querySelectorAll('.mode-card').forEach((card) => {
+      card.classList?.remove('active', 'selected');
+    });
+  }
+  const active = typeof document !== 'undefined' ? document.activeElement : null;
+  if (
+    active &&
+    typeof selector.contains === 'function' &&
+    selector.contains(active) &&
+    typeof active.blur === 'function'
+  ) {
+    active.blur();
+  }
+}
+
 const DIFFICULTY_LABELS = {
   beginner: 'Débutant',
   intermediate: 'Intermédiaire',
   advanced: 'Avancé',
+  expert: 'Expert',
 };
 
 export function resetExerciseUI() {
   clearPendingExerciseTimer();
+  clearModeCardFocusState();
   selectedOptionIndex = -1;
   currentOptionButtons = [];
   document.getElementById('exerciseModeSelector').style.display = 'block';
@@ -69,6 +93,7 @@ export function startExercise(
   isRevision = false,
 ) {
   clearPendingExerciseTimer();
+  clearModeCardFocusState();
   const cfg = ExerciseEngine.sessionConfig;
   const inheritPreviousConfig = mode === undefined;
   const resolvedMode = mode ?? cfg?.mode ?? ExerciseEngine.currentMode ?? 'mixed';
@@ -125,10 +150,12 @@ export function startExercise(
 
 export function startExerciseForLesson(lessonId) {
   let targetLesson = null;
+  let targetModule = null;
   for (const mod of APP_DATA.modules) {
     const l = mod.lessons.find((item) => item.id === lessonId);
     if (l) {
       targetLesson = l;
+      targetModule = mod;
       break;
     }
   }
@@ -140,25 +167,35 @@ export function startExerciseForLesson(lessonId) {
 
   const tenseFilter = targetLesson.tenseId ? [targetLesson.tenseId] : [];
   const count = targetLesson.exercises || 10;
+  const lessonDifficulty =
+    targetLesson.level ||
+    targetModule?.level ||
+    (targetLesson.tenseId ? APP_DATA.tensesById?.[targetLesson.tenseId]?.level : null) ||
+    'intermediate';
 
   clearPendingExerciseTimer();
   navigateTo('exercises');
   pendingExerciseTimer = setTimeout(() => {
     pendingExerciseTimer = null;
     const exercisesPage = document.getElementById('page-exercises');
-    if (exercisesPage && !exercisesPage.classList.contains('active')) return;
-    startExercise('mixed', tenseFilter, 'intermediate', count, lessonId, false);
+    if (exercisesPage && !exercisesPage.classList.contains('active')) {
+      return;
+    }
+    startExercise('mixed', tenseFilter, lessonDifficulty, count, lessonId, false);
   }, 100);
 }
 
 export function startExerciseForTense(tenseId) {
+  const tenseDifficulty = APP_DATA.tensesById?.[tenseId]?.level || 'intermediate';
   clearPendingExerciseTimer();
   navigateTo('exercises');
   pendingExerciseTimer = setTimeout(() => {
     pendingExerciseTimer = null;
     const exercisesPage = document.getElementById('page-exercises');
-    if (exercisesPage && !exercisesPage.classList.contains('active')) return;
-    startExercise('mixed', [tenseId], 'intermediate', 10, null, false);
+    if (exercisesPage && !exercisesPage.classList.contains('active')) {
+      return;
+    }
+    startExercise('mixed', [tenseId], tenseDifficulty, 10, null, false);
   }, 100);
 }
 
@@ -257,7 +294,10 @@ export function validateExercise() {
   let userAnswer;
 
   if (q.type === 'qcm') {
-    if (selectedOptionIndex === -1) return;
+    if (selectedOptionIndex === -1) {
+      showToast('Sélectionnez une réponse avant de valider.', 'warning');
+      return;
+    }
     correct = selectedOptionIndex === q.correct;
     userAnswer = q.options[selectedOptionIndex];
 
@@ -268,7 +308,11 @@ export function validateExercise() {
   } else {
     const input = document.getElementById('exerciseInput');
     const sanitized = sanitizeInput(input?.value);
-    if (!input || !sanitized) return;
+    if (!input || !sanitized) {
+      showToast('Saisissez une réponse avant de valider.', 'warning');
+      input?.focus?.();
+      return;
+    }
     userAnswer = sanitized;
     correct =
       answerMatches(userAnswer, q.answer) ||
@@ -362,10 +406,43 @@ export function updateExerciseProgress() {
   document.getElementById('exProgressBar').style.width = `${pct}%`;
 }
 
+function buildFinishThresholdNote(pct, passed) {
+  if (ExerciseEngine.isRevision) {
+    return passed
+      ? `✅ Session de révision maîtrisée (${pct}% ≥ ${UNLOCK_THRESHOLD}%) !`
+      : '🔁 Poursuivez vos révisions pour renforcer vos points fragiles.';
+  }
+  const activeLessonId = ExerciseEngine.currentLessonId;
+  if (!activeLessonId) {
+    return passed
+      ? `✅ Entraînement libre réussi (${pct}% ≥ ${UNLOCK_THRESHOLD}%) !`
+      : `💡 Entraînement libre terminé — visez ${UNLOCK_THRESHOLD}% de réussite pour consolider vos acquis.`;
+  }
+  const ordered = getOrderedLessons(APP_DATA.modules);
+  const idx = ordered.findIndex((l) => l.id === activeLessonId);
+  const completedLessons = Array.isArray(State?.data?.completedLessons)
+    ? State.data.completedLessons
+    : [];
+  if (completedLessons.includes(activeLessonId)) {
+    return passed
+      ? `✅ Objectif de maîtrise atteint (${pct}% ≥ ${UNLOCK_THRESHOLD}%) !`
+      : `🎯 Objectif recommandé : ${UNLOCK_THRESHOLD}% de réussite sur cette leçon.`;
+  }
+  if (idx === ordered.length - 1 && ordered.length > 0) {
+    return passed
+      ? `🏆 Leçon finale validée (${pct}% ≥ ${UNLOCK_THRESHOLD}%) — Parcours complet maîtrisé !`
+      : `🎯 Atteignez au moins ${UNLOCK_THRESHOLD}% de réussite pour valider cette leçon.`;
+  }
+  return passed
+    ? `🔓 Objectif de maîtrise atteint (${pct}% ≥ ${UNLOCK_THRESHOLD}%) — Cours suivant débloqué !`
+    : `🎯 Atteignez au moins ${UNLOCK_THRESHOLD}% de réussite pour débloquer le cours suivant.`;
+}
+
 export function finishExercise() {
   const p = ExerciseEngine.getProgress();
   const pct = p.total > 0 ? Math.round((p.score / p.total) * 100) : 0;
   const passed = pct >= UNLOCK_THRESHOLD;
+  const thresholdNote = buildFinishThresholdNote(pct, passed);
 
   const container = document.getElementById('exerciseQuestionContainer');
   container.innerHTML = `
@@ -374,11 +451,7 @@ export function finishExercise() {
       <h2 style="margin-bottom:8px">${passed ? 'Excellent !' : pct >= 50 ? 'Bien joué !' : 'Continuez vos efforts !'}</h2>
       <p style="font-size:1.2rem;color:var(--text-light);margin-bottom:12px">${p.score} / ${p.total} bonnes réponses (${pct}%)</p>
       <p class="exercise-threshold-note ${passed ? 'passed' : 'pending'}">
-        ${
-          passed
-            ? `🔓 Objectif de maîtrise atteint (${pct}% ≥ ${UNLOCK_THRESHOLD}%) — Cours suivant débloqué !`
-            : `🎯 Atteignez au moins ${UNLOCK_THRESHOLD}% de réussite pour débloquer le cours suivant.`
-        }
+        ${thresholdNote}
       </p>
       <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:20px">
         <button type="button" class="btn btn-primary" data-action="reset-exercise-ui">🏠 Retour</button>

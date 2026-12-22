@@ -89,10 +89,15 @@ describe('dashboard page', () => {
     );
   });
 
-  it('renders revision queue correctly', () => {
-    renderDashboardRevisionQueue([{ tenseId: 'present_simple', errors: 4, interval: 5 }]);
-    expect(document.getElementById('dashRevisionQueue').innerHTML).toContain('Urgent');
-    expect(document.getElementById('revisionBadge').textContent).toBe('1');
+  it('renders revision queue correctly with explicit priority prefix', () => {
+    renderDashboardRevisionQueue([
+      { tenseId: 'present_simple', errors: 4, interval: 5 },
+      { tenseId: 'past_simple', errors: 0, interval: 10 },
+    ]);
+    const html = document.getElementById('dashRevisionQueue').innerHTML;
+    expect(html).toContain('Priorité : Urgent');
+    expect(html).toContain('Priorité : Faible');
+    expect(document.getElementById('revisionBadge').textContent).toBe('2');
   });
 
   it('renders empty revision queue', () => {
@@ -113,7 +118,15 @@ describe('dashboard page', () => {
     expect(document.getElementById('dashXP').textContent).toBe('150');
   });
 
-  it('advances next lesson when a lesson is mastered via >=75% tenseStats without being in completedLessons', () => {
+  it('keeps next lesson on Present Simple after only 1 correct attempt, and advances once >= 4 attempts reach >= 75%', () => {
+    renderDashboardNextLesson([], {
+      completedLessons: [],
+      tenseStats: { present_simple: { correct: 1, total: 1 } },
+    });
+    expect(document.querySelector('#dashNextLesson .lesson-title')?.textContent).toBe(
+      'Present Simple',
+    );
+
     renderDashboardNextLesson([], {
       completedLessons: [],
       tenseStats: { present_simple: { correct: 8, total: 10 } },

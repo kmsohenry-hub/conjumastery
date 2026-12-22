@@ -28,20 +28,28 @@ beforeEach(() => {
 });
 
 describe('reviews page', () => {
-  it('renders empty revision state', () => {
+  it('renders empty revision state and resets revisionBadge to 0', () => {
+    document.body.innerHTML = '<span id="revisionBadge">5</span><div id="revisionContent"></div>';
     mockState.getReviewQueue.mockReturnValue([]);
     renderRevision();
     expect(document.getElementById('revisionContent').innerHTML).toContain(
       'Aucune révision en attente',
     );
+    expect(document.getElementById('revisionBadge').textContent).toBe('0');
   });
 
-  it('renders revision list', () => {
+  it('renders revision list with synchronized revisionBadge and explicit priority labels', () => {
+    document.body.innerHTML = '<span id="revisionBadge">0</span><div id="revisionContent"></div>';
     mockState.getReviewQueue.mockReturnValue([
       { tenseId: 'present_simple', errors: 2, interval: 10 },
+      { tenseId: 'reported_speech', errors: 0, interval: 15 },
     ]);
     renderRevision();
-    expect(document.getElementById('revisionContent').innerHTML).toContain('1 point à réviser');
+    const html = document.getElementById('revisionContent').innerHTML;
+    expect(html).toContain('2 points à réviser');
+    expect(html).toContain('Priorité : Moyenne');
+    expect(html).toContain('Priorité : Faible');
+    expect(document.getElementById('revisionBadge').textContent).toBe('2');
   });
 
   it('starts revision session with queue length count and isRevision flag (Issue #107)', () => {

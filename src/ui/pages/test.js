@@ -4,6 +4,7 @@ import { State } from '../../core/state/State.js';
 import { APP_DATA } from '../../data/index.js';
 import { escapeHtml, sanitizeInput } from '../../core/security.js';
 import { showToast } from '../utils/toast.js';
+import { truncateText } from '../utils/format.js';
 
 let testTimer = null;
 let testFocusTimer = null;
@@ -160,7 +161,10 @@ export function validateTestAnswer() {
   let userAnswer;
 
   if (q.type === 'qcm') {
-    if (selectedOptionIndex === -1) return;
+    if (selectedOptionIndex === -1) {
+      showToast('Sélectionnez une réponse avant de valider.', 'warning');
+      return;
+    }
     correct = selectedOptionIndex === q.correct;
     userAnswer = q.options[selectedOptionIndex];
 
@@ -171,7 +175,11 @@ export function validateTestAnswer() {
   } else {
     const input = document.getElementById('testInput');
     const sanitized = sanitizeInput(input?.value);
-    if (!input || !sanitized) return;
+    if (!input || !sanitized) {
+      showToast('Saisissez une réponse avant de valider.', 'warning');
+      input?.focus?.();
+      return;
+    }
     userAnswer = sanitized;
     correct =
       answerMatches(userAnswer, q.answer) ||
@@ -268,7 +276,7 @@ export function finishTest() {
             return `<div style="padding:10px 0;border-bottom:1px solid var(--border);font-size:0.85rem">
           <span style="color:${q.answeredCorrectly ? 'var(--success)' : 'var(--danger)'}">${q.answeredCorrectly ? '✅' : '❌'}</span>
           <strong>${escapeHtml(detailLabel)}</strong>
-          <span style="color:var(--text-light);margin-left:8px">${escapeHtml((q.sentence || '').substring(0, 60))}...</span>
+          <span style="color:var(--text-light);margin-left:8px">${escapeHtml(truncateText(q.sentence || '', 60))}</span>
         </div>`;
           })
           .join('')}

@@ -72,11 +72,11 @@ describe('semantic generation invariants', () => {
   });
 
   test.each([
-    ['conditional_0', /If John ___, John goes\./i],
-    ['conditional_1', /If John ___, John will go\./i],
-    ['conditional_2', /If John ___, John would go\./i],
-    ['conditional_3', /If John had ___, John would have gone\./i],
-    ['mixed_conditional', /If John had ___, John would go\./i],
+    ['conditional_0', /^If John ___ early, he succeeds\.$/],
+    ['conditional_1', /^If John ___ early, he will succeed\.$/],
+    ['conditional_2', /^If John ___ early, he would succeed\.$/],
+    ['conditional_3', /^If John had ___ early, he would have succeeded\.$/],
+    ['mixed_conditional', /^If John had ___ early, he would succeed today\.$/],
   ])('QCM fallback preserves the conditional skeleton: %s', (tenseId, pattern) => {
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
     const question = generateQCM(tense(tenseId), 'John', 'go', true, 'easy');
@@ -131,11 +131,11 @@ describe('semantic generation invariants', () => {
     ['future_continuous', /John will be going\b/i],
     ['future_perfect', /John will have gone\b/i],
     ['future_perfect_continuous', /John will have been going\b/i],
-    ['conditional_0', /If John goes.*John goes\./i],
-    ['conditional_1', /If John goes.*John will go\./i],
-    ['conditional_2', /If John went.*John would go\./i],
-    ['conditional_3', /If John had gone.*John would have gone\./i],
-    ['mixed_conditional', /If John had gone.*John would go\./i],
+    ['conditional_0', /If John goes early, he succeeds\./],
+    ['conditional_1', /If John goes early, he will succeed\./],
+    ['conditional_2', /If John went early, he would succeed\./],
+    ['conditional_3', /If John had gone early, he would have succeeded\./],
+    ['mixed_conditional', /If John had gone early, he would succeed today\./],
   ])('transform source is grammatical and aligned with %s', (tenseId, pattern) => {
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
     const question = generateTransform(tense(tenseId), 'John', 'go', true);
@@ -242,11 +242,11 @@ describe('semantic generation invariants', () => {
     ['future_continuous', "She won't be going."],
     ['future_perfect', "She won't have gone."],
     ['future_perfect_continuous', "She won't have been going."],
-    ['conditional_0', "If She doesn't go, She doesn't go."],
-    ['conditional_1', "If She doesn't go, She won't go."],
-    ['conditional_2', "If She didn't go, She wouldn't go."],
-    ['conditional_3', "If She hadn't gone, She wouldn't have gone."],
-    ['mixed_conditional', "If She hadn't gone, She wouldn't go."],
+    ['conditional_0', "If she doesn't go early, she doesn't succeed."],
+    ['conditional_1', "If she doesn't go early, she won't succeed."],
+    ['conditional_2', "If she didn't go early, she wouldn't succeed."],
+    ['conditional_3', "If she hadn't gone early, she wouldn't have succeeded."],
+    ['mixed_conditional', "If she hadn't gone early, she wouldn't succeed today."],
   ])(
     'transform negative direction produces exact grammatical form for %s (She / go)',
     (tenseId, expectedNegative) => {
@@ -274,11 +274,11 @@ describe('semantic generation invariants', () => {
     ['future_continuous', 'Will she be going?'],
     ['future_perfect', 'Will she have gone?'],
     ['future_perfect_continuous', 'Will she have been going?'],
-    ['conditional_0', 'If She goes, Does she go?'],
-    ['conditional_1', 'If She goes, will she go?'],
-    ['conditional_2', 'If She went, would she go?'],
-    ['conditional_3', 'If She had gone, would she have gone?'],
-    ['mixed_conditional', 'If She had gone, would she go?'],
+    ['conditional_0', 'If she goes early, does she succeed?'],
+    ['conditional_1', 'If she goes early, will she succeed?'],
+    ['conditional_2', 'If she went early, would she succeed?'],
+    ['conditional_3', 'If she had gone early, would she have succeeded?'],
+    ['mixed_conditional', 'If she had gone early, would she succeed today?'],
   ])(
     'transform question direction produces exact grammatical form for %s (She / go)',
     (tenseId, expectedQuestion) => {
